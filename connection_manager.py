@@ -36,9 +36,22 @@ class _LoopThread:
                 pass
         threading.Thread(target=self._run, daemon=True).start()
     def _run(self):
-        asyncio.set_event_loop(self.loop); self.loop.run_forever()
+        asyncio.set_event_loop(self.loop)
+        def _on_error(loop, ctx):
+            import errlog
+            ex = ctx.get("exception")
+            errlog.record("connection", "MCP event loop: %s" % (ctx.get("message") or ex), exc=ex, level="warning")
+        self.loop.set_exception_handler(_on_error)
+        self.loop.run_forever()
     def run(self, coro, timeout=None):
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
+
+def _host(url):
+    from urllib.parse import urlparse
+    try:
+        return urlparse(url).netloc
+    except Exception:
+        return ""
 
 def _leaf(e):
     """The first real exception inside nested ExceptionGroups (anyio TaskGroups wrap them)."""
@@ -192,6 +205,11 @@ class _Manager:
             self._status[sid] = {"status": "error", "error": msg[:480],
                                  "name": name, "transport": transport, "tool_count": 0,
                                  "owner": spec.get("owner") or "", "catalog_id": spec.get("catalog_id") or sid}
+            import errlog
+            errlog.record("connection", "%s could not connect: %s" % (name, msg), owner=spec.get("owner") or "",
+                          context={"connection": sid, "connector": spec.get("catalog_id") or sid, "transport": transport,
+                                   "host": _host(spec.get("url") or cat.get("run") or "") if transport == "http" else ""},
+                          exc=_leaf(e))
 
     async def _aopen(self, sid, spec, transport):
         if transport == "http":

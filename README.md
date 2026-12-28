@@ -400,6 +400,34 @@ Overview runs on every load. An editor with database access but without the secr
 cannot recompute a link. Someone with both can still rewrite history; to close that,
 copy the head from `/audit` to a place the app cannot write.
 
+## Error log
+
+Every failure Warden sees is kept in one place, the **Error log** (in both navs), and written
+to the server output as well (Render's Logs tab), each line carrying the entry's reference
+(`err-...`). That covers:
+
+- pages and forms that crashed (the user gets a reference to quote; the admin gets the stack trace)
+- sign-ins refused or failed, and forms refused by the CSRF check
+- connecting an account: Google's or the provider's own reason (for example "access_denied: the
+  app has not completed verification"), expired sign-ins, a token exchange or refresh the
+  provider refused, with its words (`invalid_grant ...`)
+- connections that could not open, at connect time or after a restart
+- tool calls that raised or that the server answered with an error (the tool and the error,
+  never the arguments)
+- conversations that stopped on an error, were declined, or ran without web tools
+- background tasks and threads that crashed, boot recovery, startup cleanups, eval runs,
+  trace export, registry search, and secrets that could not be decrypted
+
+The admin sees every entry with its user and stack trace; a user sees their own, without traces.
+The admin Overview counts the last 24 hours and shows the latest. Tokens, keys, passwords,
+authorization codes and message contents are never kept: sensitive keys are replaced with
+`[redacted]` and token-shaped values are scrubbed wherever they appear. User emails stay in
+Warden's database (so the admin can see who was affected) and are scrubbed from the server
+log line. The newest 5,000 entries are kept.
+
+What the log cannot see: a worker that gunicorn kills for timing out, or a process the host
+stops, ends before Warden can write anything. Render's own logs show those.
+
 ## Connect a real remote server (GitHub)
 
 On the Connections page, GitHub is a remote (HTTP) server. Paste a GitHub token

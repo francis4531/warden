@@ -769,7 +769,7 @@ def advance(run_id):
         try:
             advance(parent)
         except Exception as ex:
-            store.audit(parent, None, "error", detail={"text": "Could not resume the lead after a member finished: " + str(ex)[:160]})
+            store.audit(parent, None, "error", detail={"text": "Could not resume the lead after a member finished: " + str(ex)[:160]}, exc=ex)
             store.update_run(parent, status="error")
     return result
 
@@ -931,7 +931,7 @@ def _advance_once(run_id):
         try:
             resp = _call_model(system, messages, tools, model=model_for(agent), on_retry=_retrying)
         except Exception as ex:
-            store.audit(run_id, agent["id"], "error", detail={"text": _friendly_error(ex)})
+            store.audit(run_id, agent["id"], "error", detail={"text": _friendly_error(ex)}, exc=ex)
             store.update_run(run_id, status="error", transcript=messages)
             return store.get_run(run_id)
         u = resp.get("usage", {})
@@ -1271,13 +1271,17 @@ def _execute_tool_turn(run_id, agent, assistant_msg, messages, idx):
                 rtext = json.dumps({"member": member["name"], "status": status, "result": text})
         else:
             t0=time.time()
+            tool_ex = None
             try:
                 rtext=_cm().call_by_key(b["name"], b["input"])
             except Exception as ex:
+                tool_ex = ex
                 rtext=json.dumps({"error":"tool_failed","message":str(ex)[:300],
                                   "note":"This tool raised an error. Do not assume it ran; explain or try another approach."})
             parsed=_safe(rtext)
             outcome="error" if isinstance(parsed, dict) and parsed.get("error") else "ok"
+            if outcome == "error":
+                _log_tool_error(run_id, agent, b["name"], idx.get(b["name"], {}).get("server"), parsed, tool_ex)
             if outcome == "error" and isinstance(parsed, dict) and parsed.get("error") == "provider_error":
                 srv = idx.get(b["name"], {}).get("server", "the provider")
                 parsed["note"] = ("This error came from %s itself. The connection exists and this tool is granted to you, so do NOT "
@@ -1296,6 +1300,22 @@ def _execute_tool_turn(run_id, agent, assistant_msg, messages, idx):
     messages.append({"role":"user","content":results})
     store.update_run(run_id, transcript=messages)
     return "executed"
+
+def _log_tool_error(run_id, agent, key, server, parsed, ex):
+    """A tool call that failed, raised or answered with an error, kept in the error log. The
+    arguments are not kept (they can hold the user's data); the tool and the error are."""
+    try:
+        import errlog
+        r = store.get_run(run_id) or {}
+        said = parsed.get("message") if isinstance(parsed, dict) else None
+        errlog.record("tool", "%s failed%s: %s" % (key.split("__", 1)[-1], (" on " + server) if server else "",
+                                                     said or parsed.get("error") or "error"),
+                      owner=r.get("owner") or "", run_id=run_id,
+                      context={"agent": agent.get("id"), "tool": key, "server": server or "",
+                               "kind": parsed.get("error") if isinstance(parsed, dict) else ""},
+                      exc=ex, level="error" if ex is not None else "warning")
+    except Exception:
+        pass
 
 # ---- resuming after a restart ----
 # A deploy restarts the process and every conversation it was working on stops mid-step. At
@@ -1359,8 +1379,8 @@ def _settle_interrupted(run_id, agent, idx):
     store.update_run(run_id, transcript=messages)
     return "answered"
 
-def _fail_interrupted(run, text):
-    store.audit(run["id"], run["agent_id"], "error", detail={"text": text})
+def _fail_interrupted(run, text, exc=None):
+    store.audit(run["id"], run["agent_id"], "error", detail={"text": text}, exc=exc)
     store.update_run(run["id"], status="error")
 
 def recover_interrupted(background=True, delay=2.0):
@@ -1377,7 +1397,7 @@ def recover_interrupted(background=True, delay=2.0):
     except Exception as ex:
         for run in rows:
             _fail_interrupted(run, "Warden restarted while this conversation was running and could not pick it up "
-                                   "again (%s). Send a message to continue it." % str(ex)[:120])
+                                   "again (%s). Send a message to continue it." % str(ex)[:120], exc=ex)
         return [], sorted(ids)
     for run in rows:
         try:
@@ -1385,9 +1405,10 @@ def recover_interrupted(background=True, delay=2.0):
         except Exception as ex:
             try:
                 _fail_interrupted(run, "Warden restarted while this conversation was running and could not pick it "
-                                       "up again (%s). Send a message to continue it." % str(ex)[:120])
-            except Exception:
-                pass
+                                       "up again (%s). Send a message to continue it." % str(ex)[:120], exc=ex)
+            except Exception as ex2:
+                import errlog
+                errlog.record("boot", "Could not recover a conversation after a restart: %s" % ex, run_id=run["id"], exc=ex2)
             failed.add(run["id"])
             if run["id"] in resumed:
                 resumed.remove(run["id"])
@@ -1437,9 +1458,10 @@ def _advance_logged(rid):
     except Exception as ex:
         try:
             run = store.get_run(rid)
-            _fail_interrupted(run, "Could not resume this conversation after a restart: " + str(ex)[:160])
-        except Exception:
-            pass
+            _fail_interrupted(run, "Could not resume this conversation after a restart: " + str(ex)[:160], exc=ex)
+        except Exception as ex2:
+            import errlog
+            errlog.record("boot", "Could not resume a conversation after a restart: %s" % ex, run_id=rid, exc=ex2)
 
 def _approval_for(run_id, tool_use_id):
     for ap in store.approvals_for_run(run_id):

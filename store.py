@@ -104,6 +104,9 @@ def init():
     if "identity" not in ccols:
         c.execute("ALTER TABLE connections ADD COLUMN identity TEXT")       # who the credential acts as, when known
     c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS errors(id TEXT PRIMARY KEY, ts TEXT, area TEXT, level TEXT, message TEXT, "
+              "owner TEXT, run_id TEXT, context TEXT, trace TEXT)")
+    c.execute("CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts)")
     c.executescript("""
     CREATE TABLE IF NOT EXISTS eval_suites(
       id TEXT PRIMARY KEY, agent_id TEXT, owner TEXT, name TEXT, created_at TEXT);
@@ -313,7 +316,7 @@ def _link(prev_hash, payload, keyed=True):
 def _head_sig(last_hash, count):
     return hmac.new(_audit_key(), ("%s|%d" % (last_hash, count)).encode(), hashlib.sha256).hexdigest()
 
-def audit(run_id, agent_id, kind, skill=None, risk=None, detail=None):
+def audit(run_id, agent_id, kind, skill=None, risk=None, detail=None, exc=None):
     """Append one event to the hash chain. The append is serialized (one writer at a time,
     in one IMMEDIATE transaction) so concurrent runs cannot fork the chain, each link is an
     HMAC with the studio secret so a database editor without the key cannot recompute it,
@@ -337,6 +340,68 @@ def audit(run_id, agent_id, kind, skill=None, risk=None, detail=None):
             c.commit()
         finally:
             c.close()
+    if kind in _MIRRORED:
+        _mirror(run_id, agent_id, kind, detail, exc)
+
+# Audit entries that are also failures go to the error log too, so the admin sees every
+# failure in one place (the audit log stays the record of what each conversation did).
+_MIRRORED = {"error": "error", "refused": "warning", "web_unavailable": "warning"}
+
+def _mirror(run_id, agent_id, kind, detail, exc):
+    try:
+        import errlog
+        r = get_run(run_id) if run_id else None
+        text = (detail or {}).get("text") if isinstance(detail, dict) else None
+        errlog.record("conversation", text or kind.replace("_", " "), owner=(r or {}).get("owner") or "",
+                      run_id=run_id, context={"agent": agent_id, "kind": kind}, exc=exc, level=_MIRRORED[kind])
+    except Exception:
+        pass
+
+# ---- error log (see errlog.py) ----
+def record_error(area, level, message, owner="", run_id="", context=None, trace=None):
+    eid = _id("err"); c = _conn()
+    try:
+        c.execute("INSERT INTO errors(id,ts,area,level,message,owner,run_id,context,trace) VALUES(?,?,?,?,?,?,?,?,?)",
+                  (eid, now(), area, level, message, owner or "", run_id or "",
+                   json.dumps(context or {}, default=str), trace))
+        c.execute("DELETE FROM errors WHERE rowid <= (SELECT MAX(rowid) FROM errors) - ?", (_errlog_keep(),))
+        c.commit()
+    finally:
+        c.close()
+    return eid
+
+def _errlog_keep():
+    import errlog
+    return errlog.KEEP
+
+def _error_row(r):
+    d = dict(r)
+    try:
+        d["context"] = json.loads(d.get("context") or "{}")
+    except Exception:
+        d["context"] = {}
+    return d
+
+def list_errors(owner=None, limit=300, area=None, since=None):
+    """Newest first. owner=None is every entry (the admin's view); a string is that user's own."""
+    q, args = "SELECT * FROM errors WHERE 1=1", []
+    if owner is not None:
+        q += " AND owner=?"; args.append(owner)
+    if area:
+        q += " AND area=?"; args.append(area)
+    if since:
+        q += " AND ts>=?"; args.append(since)
+    q += " ORDER BY ts DESC, rowid DESC LIMIT ?"; args.append(limit)
+    c = _conn(); rows = c.execute(q, args).fetchall(); c.close()
+    return [_error_row(r) for r in rows]
+
+def error_counts(since, owner=None):
+    """{area: count} of entries at or after since (an ISO timestamp)."""
+    q, args = "SELECT area, COUNT(*) n FROM errors WHERE ts>=?", [since]
+    if owner is not None:
+        q += " AND owner=?"; args.append(owner)
+    c = _conn(); rows = c.execute(q + " GROUP BY area", args).fetchall(); c.close()
+    return {r["area"]: r["n"] for r in rows}
 
 def audit_head():
     v = get_setting("audit_head")

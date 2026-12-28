@@ -74,7 +74,8 @@ def decrypt(s):
     try:
         return _fernet().decrypt(s[4:].encode()).decode()
     except Exception:
-        import logging
+        import logging, errlog
+        errlog.record("vault", "A stored secret could not be decrypted: WARDEN_SECRET_KEY or .warden_key differs from the one it was encrypted with")
         logging.getLogger("warden").error("vault: a stored secret could not be decrypted; WARDEN_SECRET_KEY "
                                           "or .warden_key differs from the one it was encrypted with")
         return ""
