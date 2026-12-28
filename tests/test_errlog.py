@@ -196,3 +196,39 @@ def test_a_google_401_names_the_client_setting_and_other_providers_are_unchanged
         assert "AI-powered agent" in said and "every Google connector" in said
     other = next(e for e in cm.catalog_mod.CATALOG if e.get("provider") != "google")
     assert "AI-powered agent" not in cm._explain(_HTTPErr(_Resp(401)), other)
+
+
+def test_refused_forms_without_a_session_are_not_kept(client, warden):
+    store = warden["store"]
+    before = len(store.list_errors(limit=5000, area="page"))
+    for _ in range(5):
+        client.post("/run", data={"agent_id": "x"})
+    assert len(store.list_errors(limit=5000, area="page")) == before, "anyone can send these"
+    login(client, "csrf1@x.com", csrf_exempt=False)
+    client.post("/run", data={"agent_id": "x"})
+    e = store.list_errors(owner="csrf1@x.com", area="page")[0]
+    assert "CSRF" in e["message"], "a signed-in user's refused form is kept"
+
+
+def test_a_sign_in_callback_with_a_made_up_code_is_not_kept(client, warden, monkeypatch):
+    import urllib.request
+    store = warden["store"]
+    def refuse(*a, **k):
+        raise urllib.error.URLError("bad code")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    before = len(store.list_errors(limit=5000, area="sign-in"))
+    for i in range(3):
+        with client.session_transaction() as s:
+            s["oauth_state"] = "st%d" % i
+        client.get("/auth/google/callback?state=st%d&code=made-up" % i)
+    assert len(store.list_errors(limit=5000, area="sign-in")) == before
+
+
+def test_a_providers_error_text_is_cut_short(warden, monkeypatch):
+    store, rt = warden["store"], warden["rt"]
+    aid = store.create_agent("EL13", "x", rt.MODEL_DEFAULT, [K("lookup_customer")], owner="el13@x.com")
+    rid = store.create_run(aid, "x")
+    long = "Invalid query: " + "from:hr@corp subject:salary review " * 40
+    rt._log_tool_error(rid, {"id": aid}, K("lookup_customer"), "Gmail", {"error": "provider_error", "message": long}, None)
+    e = store.list_errors(owner="el13@x.com", area="tool")[0]
+    assert len(e["message"]) < 280 and e["message"].endswith("...")

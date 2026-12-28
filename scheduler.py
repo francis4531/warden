@@ -20,6 +20,10 @@ import store, errlog
 SCAN_SECONDS = int(os.environ.get("WARDEN_SCHEDULE_SCAN_SECONDS", "30"))
 LATE_LIMIT = datetime.timedelta(hours=int(os.environ.get("WARDEN_SCHEDULE_LATE_HOURS", "6")))
 MAX_PER_AGENT = 10
+
+# Whether an owner may still sign in. The app sets this to its own sign-in check, so a schedule
+# never runs for a user the admin has removed from the allowed list.
+owner_allowed = lambda owner: True
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 def _utc(dt):
@@ -119,6 +123,10 @@ def _fire(sch, now, start):
     if not agent or (agent.get("owner") or "") != (sch["owner"] or ""):
         store.update_schedule(sch["id"], enabled=0)
         _skip(sch, "the agent no longer exists or changed owner, so the schedule was paused", level="error")
+        return None
+    if not owner_allowed(sch["owner"] or ""):
+        store.update_schedule(sch["id"], enabled=0)
+        _skip(sch, "the owner is no longer allowed to sign in, so the schedule was paused", level="error")
         return None
     due = _parse(sch["next_run_at"])
     if now - due > LATE_LIMIT:

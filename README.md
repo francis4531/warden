@@ -416,6 +416,8 @@ opens with a "Started by a schedule" entry.
 - Each firing is claimed in the database before it runs, so it never runs twice.
 - A firing missed while Warden was down runs late if it is within 6 hours
   (`WARDEN_SCHEDULE_LATE_HOURS`), and is otherwise skipped and logged.
+- If the owner is no longer allowed to sign in (taken off `WARDEN_ALLOWED_EMAILS` or
+  `WARDEN_ALLOWED_DOMAINS`), the schedule is paused at its next firing and logged.
 - If the schedule's previous run is still going or waiting on an approval, the new firing is
   skipped and logged rather than piling up.
 - Pausing and resuming never replays missed firings. Deleting an agent deletes its schedules.
@@ -430,20 +432,23 @@ to the server output as well (Render's Logs tab), each line carrying the entry's
 (`err-...`). That covers:
 
 - pages and forms that crashed (the user gets a reference to quote; the admin gets the stack trace)
-- sign-ins refused or failed, and forms refused by the CSRF check
+- sign-ins refused, and forms refused by the CSRF check for signed-in users (refused forms
+  from requests without a session, and sign-in callbacks that fail on a made-up code, go to the
+  server log only: anyone can send those, and they must not push real entries out)
 - connecting an account: Google's or the provider's own reason (for example "access_denied: the
   app has not completed verification"), expired sign-ins, a token exchange or refresh the
   provider refused, with its words (`invalid_grant ...`)
 - connections that could not open, at connect time or after a restart
 - tool calls that raised or that the server answered with an error (the tool and the error,
-  never the arguments)
+  never the arguments; the provider's error text is cut to 200 characters, since it can quote
+  the user's data)
 - conversations that stopped on an error, were declined, or ran without web tools
 - background tasks and threads that crashed, boot recovery, startup cleanups, eval runs,
   trace export, registry search, and secrets that could not be decrypted
 
 The admin sees every entry with its user and stack trace; a user sees their own, without traces.
 The admin Overview counts the last 24 hours and shows the latest. Tokens, keys, passwords,
-authorization codes and message contents are never kept: sensitive keys are replaced with
+authorization codes and conversation messages are never kept: sensitive keys are replaced with
 `[redacted]` and token-shaped values are scrubbed wherever they appear. User emails stay in
 Warden's database (so the admin can see who was affected) and are scrubbed from the server
 log line. The newest 5,000 entries are kept.

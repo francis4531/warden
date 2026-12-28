@@ -22,7 +22,7 @@ import icons
 import evals
 import oauth
 
-WARDEN_VERSION = "0.35.0"
+WARDEN_VERSION = "0.35.1"
 
 def _build_info():
     """Increment a build number on each new deploy. Identity comes from RENDER_GIT_COMMIT
@@ -96,6 +96,8 @@ def _recover_at_boot():
     except Exception as ex:
         errlog.record("boot", "Could not recover interrupted conversations at boot: %s" % ex, exc=ex)
 threading.Thread(target=_recover_at_boot, daemon=True, name="warden-recover").start()
+# read when a schedule fires, so the allow-list defined further down is in place by then
+scheduler.owner_allowed = lambda owner: (not AUTH_ON) or _email_allowed((owner or "").lower())
 if os.environ.get("WARDEN_SCHEDULER", "on").lower() not in ("0", "off", "false", "no"):
     scheduler.start()                    # runs agents on their schedules; see scheduler.py
 if not vault.from_env():
@@ -308,8 +310,10 @@ def _require_csrf():
     sent = request.headers.get("X-CSRF") or request.form.get("csrf") or ""
     if tok and sent and hmac.compare_digest(tok, sent):
         return
+    # kept only for signed-in users: anyone can send a POST without a session
     errlog.record("page", "A form was refused: missing or stale CSRF token", owner=session.get("email") or "",
-                  context={"method": request.method, "path": request.path}, level="warning")
+                  context={"method": request.method, "path": request.path}, level="warning",
+                  keep=bool(session.get("auth")))
     if request.headers.get("X-Requested-With") == "fetch" or request.is_json:
         return {"error": "csrf"}, 403
     abort(403, description="This form was not sent from a Warden page (missing or stale CSRF token). Reload and try again.")
@@ -377,7 +381,8 @@ def google_callback():
             "https://openidconnect.googleapis.com/v1/userinfo",
             headers={"Authorization": "Bearer " + tok.get("access_token", "")}), timeout=10).read())
     except Exception as ex:
-        errlog.record("sign-in", "Google sign-in could not be completed: %s" % oauth.http_error_text(ex), exc=ex)
+        # server log only: anyone can call this page with a made-up code
+        errlog.record("sign-in", "Google sign-in could not be completed: %s" % oauth.http_error_text(ex), exc=ex, keep=False)
         return render_template("login.html", error="Could not complete Google sign-in. Try again.", **_login_ctx())
     email = (info.get("email") or "").lower()
     if not email or info.get("email_verified") is not True:
@@ -1212,8 +1217,18 @@ def add_schedule(aid):
         scheduler.create(aid, ag.get("owner") or "", f.get("task"), f.get("time"), "".join(f.getlist("days")),
                          f.get("tz") or "UTC")
     except ValueError as ex:
-        return redirect(url_for("agent", aid=aid, schedule_error=str(ex)[:200]) + "#schedules")
+        session["schedule_error"] = {"aid": aid, "text": str(ex)[:200]}
+        return redirect(url_for("agent", aid=aid) + "#schedules")
     return redirect(url_for("agent", aid=aid) + "#schedules")
+
+def _pop_schedule_error(aid):
+    """The reason the last schedule this user tried to add was refused, shown once. It travels
+    in the session, never the URL, so a link cannot put words on the page."""
+    e = session.get("schedule_error")
+    if isinstance(e, dict) and e.get("aid") == aid:
+        session.pop("schedule_error", None)
+        return e.get("text") or ""
+    return ""
 
 def _owned_schedule(sid):
     sch = store.get_schedule(sid)
@@ -1277,7 +1292,7 @@ def agent(aid):
                            stats=stats, rules=rules, model=rt.model_for(ag),
                            est_in_rate=est_rate[0], est_base=est_base, live=(rt.mode() == "live"), readonly=readonly,
                            schedules=[{**s_, "when": scheduler.describe(s_), "next_local": scheduler.next_local(s_)} for s_ in store.list_schedules(agent_id=aid)],
-                           schedule_error=(request.args.get("schedule_error") or "")[:200], day_names=scheduler.DAY_NAMES)
+                           schedule_error=_pop_schedule_error(aid), day_names=scheduler.DAY_NAMES)
 
 def _advance_bg(rid):
     """Run the agent loop in the background so the browser isn't blocked."""

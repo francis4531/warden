@@ -6,7 +6,7 @@
 <div class="page-h">
   <div class="eyebrow">Error log</div>
   <h1>Every failure, kept.</h1>
-  <p class="sub">{% if everyone %}Everything that went wrong across Warden: pages that crashed, sign-ins and connections that failed, tool calls that raised, conversations that stopped, and startup problems. Each entry is also written to the server log.{% else %}Everything that went wrong for you: connections that failed, tool calls that raised, and conversations that stopped. The admin sees these too.{% endif %} Tokens, keys and message contents are never kept.</p>
+  <p class="sub">{% if everyone %}Everything that went wrong across Warden: pages that crashed, sign-ins and connections that failed, tool calls that raised, conversations that stopped, and startup problems. Each entry is also written to the server log.{% else %}Everything that went wrong for you: connections that failed, tool calls that raised, and conversations that stopped. The admin sees these too.{% endif %} Tokens, keys and conversation messages are never kept; a provider's own error text is kept, cut to 200 characters.</p>
 </div>
 
 <div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px">
