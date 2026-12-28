@@ -164,6 +164,8 @@ def run_judge(cfg, f, case):
         cost = rt._cost(JUDGE_MODEL, u.input_tokens, u.output_tokens)
         return j["answer"], (j.get("reason") or "")[:300] + " (judge $%.4f)" % cost
     except Exception as ex:
+        import errlog
+        errlog.record("evals", "The judge model could not grade a case: %s" % ex, exc=ex, level="warning")
         return None, "judge error: " + str(ex)[:160]
 
 # ---- running a suite ----
@@ -193,7 +195,7 @@ def _execute(erid):
             try:
                 rt.advance(rid)
             except Exception as ex:
-                store.audit(rid, suite["agent_id"], "error", detail={"text": str(ex)[:200]})
+                store.audit(rid, suite["agent_id"], "error", detail={"text": str(ex)[:200]}, exc=ex)
                 store.update_run(rid, status="error")
             f = facts(rid); cost += f["cost"]
             for ck in checks:
@@ -212,6 +214,9 @@ def _execute(erid):
                                      "cost": round(cost, 6), "seconds": int(time.time() - t0),
                                      "score": overall(per_check)})
     except Exception as ex:
+        import errlog
+        errlog.record("evals", "An eval run stopped: %s" % ex, owner=suite.get("owner") or "",
+                      context={"suite": suite.get("id"), "eval_run": erid}, exc=ex)
         store.finish_eval_run(erid, {"error": str(ex)[:200], "per_check": per_check, "cases": len(cases),
                                      "checks": len(checks), "cost": round(cost, 6), "score": overall(per_check)}, status="error")
 

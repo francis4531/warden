@@ -225,4 +225,6 @@ def export(run_id):
         with urllib.request.urlopen(req, timeout=10) as r:
             return {"ok": True, "configured": True, "status": r.status, "endpoint": url, "spans": n}
     except Exception as ex:
+        import errlog
+        errlog.record("telemetry", "Trace export failed: %s" % ex, context={"endpoint": url, "spans": n}, level="warning")
         return {"ok": False, "configured": True, "reason": str(ex)[:200], "endpoint": url, "spans": n}

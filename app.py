@@ -8,6 +8,7 @@ import logging
 import datetime
 import threading
 import json as _json
+import html as _html
 from flask import Flask, request, redirect, url_for, render_template, abort
 import store, governance as gov, agent_runtime as rt
 import connection_manager as cmod
@@ -21,7 +22,7 @@ import icons
 import evals
 import oauth
 
-WARDEN_VERSION = "0.33.1"
+WARDEN_VERSION = "0.34.0"
 
 def _build_info():
     """Increment a build number on each new deploy. Identity comes from RENDER_GIT_COMMIT
@@ -69,6 +70,9 @@ except Exception:
 DEPLOYED_AT = datetime.datetime.now(_PT).strftime("%Y-%m-%d %H:%M:%S %Z")   # when this process started
 
 import vault
+import errlog
+errlog.configure_logging()
+errlog.install()
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024     # a little over the 20 MB of attachments one message may carry
 # The session signing key is derived from the studio secret (WARDEN_SECRET_KEY, or a random
@@ -88,10 +92,11 @@ def _recover_at_boot():
         if resumed or orphans:
             logging.getLogger("warden").warning("at boot: %d interrupted conversation(s) resumed, %d marked interrupted",
                                                 len(resumed), len(orphans))
-    except Exception:
-        logging.getLogger("warden").exception("could not recover interrupted conversations at boot")
+    except Exception as ex:
+        errlog.record("boot", "Could not recover interrupted conversations at boot: %s" % ex, exc=ex)
 threading.Thread(target=_recover_at_boot, daemon=True, name="warden-recover").start()
 if not vault.from_env():
+    errlog.record("boot", "WARDEN_SECRET_KEY is not set; using a generated key in the data dir.", level="warning")
     logging.getLogger("warden").warning("WARDEN_SECRET_KEY is not set; using a generated key in the data dir. "
                                         "Set it in production so sessions and secrets survive a disk change.")
 
@@ -262,6 +267,32 @@ def csrf_token():
         tok = secrets.token_urlsafe(24); session["csrf"] = tok
     return tok
 
+from flask import got_request_exception, g as _g
+from werkzeug.exceptions import HTTPException as _HTTPException
+
+def _page_crashed(sender, exception, **extra):
+    """Any page or form that raised. Kept with the route and the user, never the form data."""
+    if isinstance(exception, _HTTPException):
+        return
+    try:
+        who = session.get("email") or ""
+    except Exception:
+        who = ""
+    _g.error_ref = errlog.record("page", "%s %s crashed: %s" % (request.method, request.path, exception),
+                                 owner=who, context={"endpoint": request.endpoint or "", "method": request.method,
+                                                     "path": request.path}, exc=exception)
+got_request_exception.connect(_page_crashed, app)
+
+@app.errorhandler(500)
+def _server_error(e):
+    ref = getattr(_g, "error_ref", None)
+    text = "Something went wrong on this page and it has been logged for the admin." + (" Reference: %s." % ref if ref else "")
+    if request.headers.get("X-Requested-With") == "fetch" or request.is_json:
+        return {"error": text, "ref": ref}, 500
+    return ("<!doctype html><title>Error</title><body style='font-family:system-ui;max-width:560px;margin:80px auto'>"
+            "<h2>Something went wrong</h2><p>%s</p><p><a href='/'>Back to Warden</a></p></body>"
+            % _html.escape(text)), 500
+
 @app.before_request
 def _require_csrf():
     """Cross-site request forgery: a POST must prove it came from a Warden page. OAuth
@@ -274,6 +305,8 @@ def _require_csrf():
     sent = request.headers.get("X-CSRF") or request.form.get("csrf") or ""
     if tok and sent and hmac.compare_digest(tok, sent):
         return
+    errlog.record("page", "A form was refused: missing or stale CSRF token", owner=session.get("email") or "",
+                  context={"method": request.method, "path": request.path}, level="warning")
     if request.headers.get("X-Requested-With") == "fetch" or request.is_json:
         return {"error": "csrf"}, 403
     abort(403, description="This form was not sent from a Warden page (missing or stale CSRF token). Reload and try again.")
@@ -340,12 +373,15 @@ def google_callback():
         info = _authjson.loads(urllib.request.urlopen(urllib.request.Request(
             "https://openidconnect.googleapis.com/v1/userinfo",
             headers={"Authorization": "Bearer " + tok.get("access_token", "")}), timeout=10).read())
-    except Exception:
+    except Exception as ex:
+        errlog.record("sign-in", "Google sign-in could not be completed: %s" % oauth.http_error_text(ex), exc=ex)
         return render_template("login.html", error="Could not complete Google sign-in. Try again.", **_login_ctx())
     email = (info.get("email") or "").lower()
     if not email or info.get("email_verified") is not True:
+        errlog.record("sign-in", "A Google sign-in was refused: the email is not verified", owner=email, level="warning")
         return render_template("login.html", error="Your Google email could not be verified.", **_login_ctx())
     if not _email_allowed(email):
+        errlog.record("sign-in", "A sign-in was refused: %s is not on the allowed list" % email, owner=email, level="warning")
         return render_template("login.html", error="%s is not authorized for this studio." % email, **_login_ctx()), 403
     session["auth"] = True; session["email"] = email; session["name"] = info.get("name") or email
     session.permanent = True
@@ -1003,6 +1039,7 @@ def draft():
     try:
         d = rt.draft_agent(sentence, tools, sources, owner=current_owner())
     except Exception as ex:
+        errlog.record("drafting", "Could not draft an agent: %s" % rt._friendly_error(ex), owner=current_owner(), exc=ex)
         return {"error": "Could not draft that right now: " + rt._friendly_error(ex)[:200]}, 502
     by_key = {t["key"]: t for t in tools}
     chosen = [by_key[k] for k in d["tool_keys"] if k in by_key]
@@ -1095,6 +1132,7 @@ def keep_draft(rid):
     try:
         d = rt.draft_agent_from_run(r["input"], digest, used)
     except Exception as ex:
+        errlog.record("drafting", "Could not draft an agent: %s" % rt._friendly_error(ex), owner=current_owner(), exc=ex)
         return {"error": "Could not draft that right now: " + rt._friendly_error(ex)[:200]}, 502
     return {"name": d["name"], "summary": d["summary"], "instructions": d["instructions"], "sandbox": d.get("sandbox", False),
             "web": [w_["tool"] for w_ in rt.web_tool_rows()],
@@ -1214,11 +1252,12 @@ def _advance_bg(rid):
         except Exception as e:
             try:
                 r = store.get_run(rid)
-                store.audit(rid, r["agent_id"], "error", detail={"text": str(e)[:200]})
+                store.audit(rid, r["agent_id"], "error", detail={"text": str(e)[:200]}, exc=e)
                 store.update_run(rid, status="error")
-            except Exception:
-                pass
-    threading.Thread(target=worker, daemon=True).start()
+            except Exception as ex2:
+                errlog.record("background", "A conversation crashed and could not be marked failed: %s" % e,
+                              run_id=rid, exc=ex2)
+    threading.Thread(target=worker, daemon=True, name="warden-run-" + str(rid)).start()
 
 def _user_message(text):
     """The user's message from a form: text, plus any files they attached. Returns
@@ -1227,6 +1266,8 @@ def _user_message(text):
     can tell the user instead of silently working without them."""
     text = (text or "").strip()
     blocks, names, errors = attachments.process(request.files.getlist("files"))
+    for why in errors:
+        errlog.record("conversation", "An attached file was not used: %s" % why, owner=current_owner(), level="warning")
     if not blocks and not errors:
         return text, [], [], text
     if not text and names:
@@ -1502,6 +1543,22 @@ def architecture():
     servers = [s_ for s_ in cm().connected_servers() if _visible(s_)]
     return render_template("architecture.html", servers=servers, tools=connected_tools())
 
+@app.route("/errors")
+def errors():
+    """Every failure Warden kept. The admin sees all of them, with stack traces; a user sees
+    their own (a failed connection, a conversation that stopped) without traces."""
+    everyone = (not _scope()) or admin_view()
+    owner = None if everyone else (current_owner() or "")
+    area = request.args.get("area") or None
+    rows = store.list_errors(owner=owner, limit=300, area=area if area in errlog.AREAS else None)
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)).isoformat()
+    counts = store.error_counts(since, owner=owner)
+    if not everyone:
+        for r in rows:
+            r["trace"] = None
+    return render_template("errors.html", rows=rows, areas=errlog.AREAS, area=area, counts=counts,
+                           total24=sum(counts.values()), everyone=everyone)
+
 @app.route("/audit")
 def audit():
     # admins see the whole studio's trail (their oversight view is read-only everywhere else too)
@@ -1532,6 +1589,7 @@ def policies_draft():
     try:
         d = rt.draft_policy(sentence, _policy_tool_names(), store.list_agents())
     except Exception as ex:
+        errlog.record("drafting", "Could not draft a policy: %s" % ex, owner=current_owner(), exc=ex)
         return {"error": "Could not draft that: " + str(ex)[:160]}, 502
     d["agent_name"] = next((a["name"] for a in store.list_agents() if a["id"] == d["agent_id"]), "any agent")
     return d
@@ -1840,6 +1898,15 @@ def _admin_health():
          "actionable": [], "waiting": _requests_waiting_on_people()}
     # the same facts as a checklist: state ok | todo | bad, one line, one link
     checks = []
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)).isoformat()
+    recent = store.list_errors(limit=1, since=since)
+    n24 = sum(store.error_counts(since).values())
+    if n24:
+        checks.append({"state": "bad", "title": "%d error%s in the last 24 hours" % (n24, "" if n24 == 1 else "s"),
+                       "text": "Latest: %s" % recent[0]["message"][:160], "href": url_for("errors"), "cta": "Error log"})
+    else:
+        checks.append({"state": "ok", "title": "Error log", "text": "nothing failed in the last 24 hours",
+                       "href": url_for("errors"), "cta": "Error log"})
     if errored:
         checks.append({"state": "bad", "title": "Connections in error", "text": "%s. Their owners see it on their Connections page." % ", ".join(s_["name"] for s_ in errored), "href": url_for("catalog"), "cta": "Catalog"})
     else:
@@ -1964,9 +2031,13 @@ def _oauth_redirect(kind):
     base = os.environ.get("WARDEN_BASE_URL", "").rstrip("/")
     return (base + "/connections/oauth/mcp/callback") if base else url_for("oauth_mcp_callback", _external=True)
 
-def _connect_failed(msg, cid=None, resume=None):
+def _connect_failed(msg, cid=None, resume=None, exc=None, logged=False):
     """A connection attempt did not work. If it started from a conversation, go back there with
-    the reason on the card; otherwise to Connections, as before."""
+    the reason on the card; otherwise to Connections, as before. Every failure is kept in the
+    error log too (logged=True when the connection manager already kept it)."""
+    if not logged:
+        errlog.record("connect", msg, owner=current_owner(), run_id=resume or "",
+                      context={"connector": cid or ""}, exc=exc)
     r = store.get_run(resume) if resume else None
     if r and (not AUTH_ON or (r.get("owner") or "") == current_owner()):
         return redirect(url_for("run_view", rid=resume, connect_error=(msg or "")[:300]))
@@ -1996,7 +2067,7 @@ def _finish_connection(cid, token_json, grant_to=None, resume=None, personal=Fal
     if (st or {}).get("status") != "connected":
         # do not leave a half-connected personal source behind; the person can retry cleanly
         store.disable_connection(key); cm().disconnect(key)
-        return _connect_failed("Signed in, but %s's MCP server refused the session: %s" % (entry["name"].split(" (")[0], (st or {}).get("error") or "unknown"), cid, resume)
+        return _connect_failed("Signed in, but %s's MCP server refused the session: %s" % (entry["name"].split(" (")[0], (st or {}).get("error") or "unknown"), cid, resume, logged=True)
     return redirect(url_for("connections", connected=cid) + "#" + cid)
 
 @app.route("/connections/oauth/start", methods=["POST"])
@@ -2023,12 +2094,19 @@ def oauth_start():
         meta = oauth.mcp_discover(entry["run"])
         client_id, client_secret = oauth.mcp_register(meta, _oauth_redirect("mcp"))
     except Exception as ex:
-        return _connect_failed("%s: %s" % (entry["name"], str(ex)[:200]), cid, ctx["resume"])
+        return _connect_failed("%s: %s" % (entry["name"], str(ex)[:200]), cid, ctx["resume"], exc=ex)
     verifier, challenge = oauth.pkce()
     ctx.update({"meta": {k: meta.get(k) for k in ("authorization_endpoint", "token_endpoint", "scopes_supported")},
                 "client_id": client_id, "client_secret": client_secret, "verifier": verifier, "resource": entry["run"]})
     session["conn_oauth"] = {"state": state, **ctx}
     return redirect(oauth.mcp_authorize_url(meta, client_id, _oauth_redirect("mcp"), state, challenge, resource=entry["run"]))
+
+def _provider_said():
+    """The provider's own reason for refusing, from the callback: the error code and, when it
+    sends one, its description (Google's says, for example, that the app is in testing)."""
+    err = request.args.get("error") or "cancelled"
+    desc = (request.args.get("error_description") or "").strip()
+    return err + ((" (" + desc[:300] + ")") if desc else "")
 
 def _oauth_ctx():
     ctx = session.pop("conn_oauth", None)
@@ -2040,28 +2118,32 @@ def _oauth_ctx():
 def oauth_google_callback():
     ctx = _oauth_ctx()
     if not ctx:
+        errlog.record("connect", "A Google connection came back but its sign-in had expired or did not match",
+                      owner=current_owner(), level="warning")
         return redirect(url_for("connections", oauth_error="The Google sign-in expired or did not match. Try again."))
     if request.args.get("error") or not request.args.get("code"):
-        return _connect_failed("Google did not grant access: %s" % (request.args.get("error") or "cancelled"), ctx["cid"], ctx.get("resume"))
+        return _connect_failed("Google did not grant access: %s" % _provider_said(), ctx["cid"], ctx.get("resume"))
     try:
         gcid, gsec = _google_client()
         tok = oauth.google_exchange(gcid, gsec, _oauth_redirect("google"), request.args["code"], ctx.get("scopes") or [])
     except Exception as ex:
-        return _connect_failed("Could not exchange the Google code: %s" % str(ex)[:160], ctx["cid"], ctx.get("resume"))
+        return _connect_failed("Could not exchange the Google code: %s" % oauth.http_error_text(ex)[:300], ctx["cid"], ctx.get("resume"), exc=ex)
     return _finish_connection(ctx["cid"], tok, ctx.get("grant_to"), ctx.get("resume"), personal=ctx.get("personal"))
 
 @app.route("/connections/oauth/mcp/callback")
 def oauth_mcp_callback():
     ctx = _oauth_ctx()
     if not ctx:
+        errlog.record("connect", "A connection came back but its sign-in had expired or did not match",
+                      owner=current_owner(), level="warning")
         return redirect(url_for("connections", oauth_error="The sign-in expired or did not match. Try again."))
     if request.args.get("error") or not request.args.get("code"):
-        return _connect_failed("The provider did not grant access: %s" % (request.args.get("error") or "cancelled"), ctx["cid"], ctx.get("resume"))
+        return _connect_failed("The provider did not grant access: %s" % _provider_said(), ctx["cid"], ctx.get("resume"))
     try:
         tok = oauth.mcp_exchange(ctx["meta"], ctx["client_id"], ctx.get("client_secret"), _oauth_redirect("mcp"),
                                  request.args["code"], ctx["verifier"], ctx["meta"].get("scopes_supported") or [], resource=ctx.get("resource"))
     except Exception as ex:
-        return _connect_failed("Could not exchange the authorization code: %s" % str(ex)[:160], ctx["cid"], ctx.get("resume"))
+        return _connect_failed("Could not exchange the authorization code: %s" % oauth.http_error_text(ex)[:300], ctx["cid"], ctx.get("resume"), exc=ex)
     return _finish_connection(ctx["cid"], tok, ctx.get("grant_to"), ctx.get("resume"), personal=ctx.get("personal"))
 
 @app.route("/connections/grant", methods=["POST"])
@@ -2323,15 +2405,15 @@ def healthz():
 try:
     _migrate_shared_connections()
 except Exception as _mx:
-    print("shared-connection migration skipped:", _mx)
+    errlog.record("boot", "Shared-connection migration skipped: %s" % _mx, exc=_mx, level="warning")
 try:
     _retire_reference_tools()
 except Exception as _rr:
-    print("reference-tool cleanup skipped:", _rr)
+    errlog.record("boot", "Reference-tool cleanup skipped: %s" % _rr, exc=_rr, level="warning")
 try:
     _retire_operator()
 except Exception as _rx:
-    print("operator cleanup skipped:", _rx)
+    errlog.record("boot", "Operator cleanup skipped: %s" % _rx, exc=_rx, level="warning")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8000)), debug=False, threaded=True)

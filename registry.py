@@ -98,6 +98,8 @@ def search(query, limit=6):
         url = REGISTRY + "?" + urllib.parse.urlencode({"search": q, "limit": 60})
         data = _get(url)
     except Exception as ex:
+        import errlog
+        errlog.record("registry", "The MCP registry search failed: %s" % ex, level="warning")
         return {"ok": False, "results": [], "error": str(ex)[:200]}
     raw = data.get("servers") or data.get("data") or []
     terms = [t for t in q.lower().split() if t]

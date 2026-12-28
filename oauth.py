@@ -44,8 +44,42 @@ def _req(url, data=None, headers=None):
 def _post(url, data, headers=None):
     body = urllib.parse.urlencode(data).encode()
     req = _req(url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as he:
+        raise ProviderError(he.code, _body(he), url) from he
+
+class ProviderError(RuntimeError):
+    """A token endpoint said no. Carries its own words (Google's invalid_grant and the like),
+    which "HTTP Error 400: Bad Request" does not."""
+    def __init__(self, status, said, url):
+        self.status, self.said = status, said
+        host = urllib.parse.urlparse(url).netloc
+        super().__init__("%s answered HTTP %s%s" % (host, status, (": " + said) if said else ""))
+
+def _body(he):
+    try:
+        raw = he.read().decode("utf-8", "replace")[:600]
+    except Exception:
+        return ""
+    try:
+        d = json.loads(raw)
+        if isinstance(d, dict):
+            parts = [str(d.get(k)) for k in ("error", "error_description") if d.get(k) and not isinstance(d.get(k), dict)]
+            if isinstance(d.get("error"), dict):
+                parts.append(str(d["error"].get("message") or ""))
+            return " ".join(p for p in parts if p)[:300]
+    except Exception:
+        pass
+    return " ".join(raw.split())[:300]
+
+def http_error_text(ex):
+    """Readable words for an exception from a provider call, including the body of an HTTP error."""
+    if isinstance(ex, urllib.error.HTTPError):
+        b = _body(ex)
+        return "HTTP %s%s" % (ex.code, (": " + b) if b else "")
+    return str(ex) or ex.__class__.__name__
 
 def _get(url):
     with urllib.request.urlopen(_req(url), timeout=15) as r:
@@ -78,7 +112,8 @@ def revoke(token):
         try:
             _post(GOOGLE_REVOKE, {"token": t}); return True
         except Exception as e:
-            log.warning("revoke failed: %s", e)
+            import errlog
+            errlog.record("connection", "Google did not confirm it forgot a disconnected token: %s" % e, level="warning")
     return False
 
 def google_exchange(client_id, client_secret, redirect_uri, code, scopes):
@@ -210,7 +245,13 @@ def access_token(token_json, persist=None):
     data = {"grant_type": "refresh_token", "refresh_token": d["refresh_token"], "client_id": d.get("client_id") or ""}
     if d.get("client_secret"):
         data["client_secret"] = d["client_secret"]
-    t = _post(d["token_endpoint"], data)
+    try:
+        t = _post(d["token_endpoint"], data)
+    except Exception as ex:
+        import errlog
+        errlog.record("connection", "Could not refresh a %s sign-in: %s. The user needs to connect again if this persists."
+                      % (d.get("provider") or "provider", ex), context={"token_endpoint": d.get("token_endpoint")}, exc=ex)
+        raise
     d["access_token"] = t["access_token"]; d["expires_at"] = int(time.time()) + int(t.get("expires_in") or 3600)
     if t.get("refresh_token"):
         d["refresh_token"] = t["refresh_token"]
