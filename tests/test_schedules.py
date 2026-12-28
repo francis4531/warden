@@ -135,7 +135,11 @@ def test_only_the_owner_manages_a_schedule(client, warden):
     assert sch["tz"] == "Europe/London" and sch["days"] == "01234" and sch["owner"] == "s9@x.com"
     assert "Weekdays at 07:30 (Europe/London)" in client.get("/agent/" + aid).get_data(as_text=True)
     r = client.post("/agent/%s/schedules" % aid, data={"task": "x", "time": "07:30", "tz": "UTC"})
-    assert "schedule_error" in r.headers["Location"]
+    assert "schedule_error" not in r.headers["Location"], "the reason travels in the session, not the link"
+    assert "Pick at least one day." in client.get("/agent/" + aid).get_data(as_text=True)
+    assert "Pick at least one day." not in client.get("/agent/" + aid).get_data(as_text=True), "shown once"
+    forged = client.get("/agent/%s?schedule_error=Re-enter+your+password+at+evil.example" % aid).get_data(as_text=True)
+    assert "evil.example" not in forged, "a link cannot put words on the page"
     login(client, "s9-other@x.com")
     assert client.post("/schedules/%s/toggle" % sch["id"]).status_code == 404
     assert client.post("/schedules/%s/delete" % sch["id"]).status_code == 404
@@ -150,3 +154,23 @@ def test_only_the_owner_manages_a_schedule(client, warden):
     assert store.get_schedule(sch["id"])["enabled"] == 1
     client.post("/schedules/%s/delete" % sch["id"])
     assert store.get_schedule(sch["id"]) is None
+
+
+def test_a_schedule_pauses_when_its_owner_is_no_longer_allowed_in(warden, monkeypatch):
+    import scheduler
+    store, rt = warden["store"], warden["rt"]
+    aid = store.create_agent("S10", "x", rt.MODEL_DEFAULT, [], owner="gone@x.com")
+    sid = scheduler.create(aid, "gone@x.com", "hello", "08:00", "0123456", "UTC")
+    monkeypatch.setattr(scheduler, "owner_allowed", lambda owner: owner != "gone@x.com")
+    now = datetime.datetime.now(UTC)
+    _due(store, sid, now - datetime.timedelta(minutes=1))
+    assert scheduler.tick(now, start=rt.advance) == []
+    assert store.get_schedule(sid)["enabled"] == 0
+    assert "no longer allowed to sign in" in store.list_errors(owner="gone@x.com", area="schedule")[0]["message"]
+
+
+def test_the_app_wires_the_scheduler_to_its_sign_in_check(warden):
+    import scheduler
+    A = warden["app"]
+    if A.AUTH_ON:
+        assert scheduler.owner_allowed("someone@x.com") == A._email_allowed("someone@x.com")

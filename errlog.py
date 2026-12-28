@@ -92,8 +92,13 @@ def _trace(exc):
         tb = repr(exc)
     return scrub(tb)[-6000:]
 
-def record(area, message, owner=None, run_id=None, context=None, exc=None, level="error"):
-    """Keep one failure. Returns the entry's id (a reference users can quote), or None."""
+class _NotKept(Exception):
+    pass
+
+def record(area, message, owner=None, run_id=None, context=None, exc=None, level="error", keep=True):
+    """Keep one failure. Returns the entry's id (a reference users can quote), or None.
+    keep=False writes the server log line only: for events anyone can cause without signing
+    in, which must not be able to push real entries out of the error log."""
     try:
         msg = scrub(str(message or (exc and (str(exc) or exc.__class__.__name__)) or "unknown error"))
         msg = " ".join(msg.split())[:1200]
@@ -101,9 +106,13 @@ def record(area, message, owner=None, run_id=None, context=None, exc=None, level
         lvl = logging.WARNING if level == "warning" else logging.ERROR
         eid = None
         try:
+            if not keep:
+                raise _NotKept()
             import store
             eid = store.record_error(area, "warning" if lvl == logging.WARNING else "error", msg,
                                      owner=owner or "", run_id=run_id or "", context=ctx, trace=_trace(exc))
+        except _NotKept:
+            pass
         except Exception as ex:
             log.error("error log: could not store an entry (%s)", ex)
         line = "[%s] %s%s%s" % (area, msg, (" run=" + run_id) if run_id else "",

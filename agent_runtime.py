@@ -1308,6 +1308,9 @@ def _log_tool_error(run_id, agent, key, server, parsed, ex):
         import errlog
         r = store.get_run(run_id) or {}
         said = parsed.get("message") if isinstance(parsed, dict) else None
+        if said:      # a provider's error can quote the user's data: keep only its start
+            said = " ".join(str(said).split())
+            said = said[:200] + ("..." if len(said) > 200 else "")
         errlog.record("tool", "%s failed%s: %s" % (key.split("__", 1)[-1], (" on " + server) if server else "",
                                                      said or parsed.get("error") or "error"),
                       owner=r.get("owner") or "", run_id=run_id,
