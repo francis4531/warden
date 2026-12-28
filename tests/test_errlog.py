@@ -168,3 +168,10 @@ def test_the_admin_overview_counts_recent_errors(client, warden):
     login(client, ADMIN, hat="admin")
     page = client.get("/app").get_data(as_text=True)
     assert "in the last 24 hours" in page and "Error log" in page
+
+
+def test_a_challenge_header_is_kept_readable():
+    import errlog
+    said = errlog.scrub('[Bearer realm="https://accounts.google.com/", error="invalid_token"] Bearer ya29.abcdef')
+    assert 'realm="https://accounts.google.com/"' in said and 'error="invalid_token"' in said
+    assert "ya29.abcdef" not in said
