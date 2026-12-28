@@ -104,3 +104,37 @@ def test_team_lead_and_member_are_resumed_together(warden):
     assert store.get_run(crid)["status"] == "done" and store.get_run(lrid)["status"] == "done"
     assert "tool_result" not in _kinds(store, crid), "the member's interrupted write was not repeated"
     assert "delegation_result" in _kinds(store, lrid) and len(store.child_runs(lrid)) == 1, "no second hand-off"
+
+
+def test_recovery_never_raises_when_tools_cannot_load(warden, monkeypatch):
+    store, rt = warden["store"], warden["rt"]
+    aid, rid = _interrupted(store, rt, "R7", [], "hello", [{"role": "user", "content": "hello"}], "r7@x.com")
+    def boom():
+        raise RuntimeError("mcp down")
+    monkeypatch.setattr(rt, "tool_index", boom)
+    resumed, failed = rt.recover_interrupted(background=False)
+    assert rid in failed and not resumed and store.get_run(rid)["status"] == "error"
+    assert "mcp down" in [e for e in store.audit_for_run(rid) if e["kind"] == "error"][-1]["detail"]["text"]
+
+
+def test_one_broken_conversation_does_not_stop_the_others(warden, monkeypatch):
+    store, rt = warden["store"], warden["rt"]
+    _, bad = _interrupted(store, rt, "R8", [], "bad", [{"role": "user", "content": "bad"}], "r8@x.com")
+    _, good = _interrupted(store, rt, "R9", [], "good", [{"role": "user", "content": "good"}], "r9@x.com")
+    real = rt._settle_interrupted
+    def flaky(run_id, agent, idx):
+        if run_id == bad:
+            raise ValueError("odd transcript")
+        return real(run_id, agent, idx)
+    monkeypatch.setattr(rt, "_settle_interrupted", flaky)
+    resumed, failed = rt.recover_interrupted(background=False)
+    assert bad in failed and bad not in resumed and store.get_run(bad)["status"] == "error"
+    assert good in resumed and store.get_run(good)["status"] == "done"
+
+
+def test_a_failing_recovery_never_stops_warden(warden, monkeypatch):
+    app, rt = warden["app"], warden["rt"]
+    def boom(*a, **k):
+        raise RuntimeError("database locked")
+    monkeypatch.setattr(rt, "recover_interrupted", boom)
+    app._recover_at_boot()       # logs and returns; at boot it runs on its own thread, beside startup

@@ -449,7 +449,7 @@ def _retry_delay(ex, attempt):
     try:
         ra = float(ex.response.headers.get("retry-after"))
         if ra >= 0:
-            return min(ra, 30.0)
+            return min(max(ra, 1.0), 30.0)   # never hammer the API, whatever the header says
     except Exception:
         pass
     return min(2.0 * 2 ** attempt, 16.0) * random.uniform(0.8, 1.2)
@@ -953,6 +953,12 @@ def _advance_once(run_id):
             # The model declined this step. Whatever it wrote before declining is not kept: the
             # refused turn is left out of the transcript so the user can rephrase and carry on.
             sd = resp.get("stop_details") or {}
+            last = messages[-1] if messages else None
+            if last and last["role"] == "user" and not (isinstance(last["content"], list) and any(
+                    isinstance(b, dict) and b.get("type") == "tool_result" for b in last["content"])):
+                # The user's own message was declined. Kept, it would be sent again with every later
+                # turn and declined again, so the user could never move on: a note takes its place.
+                messages[-1] = {"role": "user", "content": REFUSED_NOTE}
             text = ("The model declined to continue with this request%s. Nothing further ran. You can rephrase "
                     "and send a new message." % ((" (category: %s)" % sd["category"]) if sd.get("category") else ""))
             store.audit(run_id, agent["id"], "refused", detail={"text": text, "category": sd.get("category"),
@@ -984,6 +990,7 @@ def _advance_once(run_id):
                              "with a shorter input, or split the work into several smaller calls.]" % ", ".join(cut_calls)})
             store.update_run(run_id, transcript=messages)
             continue
+        cutoffs = 0
         if resp["stop_reason"] == "max_tokens":
             # the reply hit the output limit mid-sentence: ask for the rest instead of
             # presenting a cut-off answer as final
@@ -1024,6 +1031,9 @@ def _audit_web(run_id, agent_id, content):
             err = res.get("error_code") if isinstance(res, dict) else None
             store.audit(run_id, agent_id, "web_fetch", skill="web_fetch", risk="low",
                         detail={"url": inp.get("url"), "text": "read %s%s" % (inp.get("url"), (" (failed: %s)" % err) if err else "")})
+
+REFUSED_NOTE = ("[Warden: the user's message here was declined by the model and has been removed from "
+                "the conversation. Do not guess at what it said.]")
 
 MAX_CUT_CALLS = 2   # retries allowed after a tool call is cut off at the output limit
 
@@ -1361,40 +1371,65 @@ def recover_interrupted(background=True, delay=2.0):
     failed ids)."""
     rows = store.runs_with_status("running")          # oldest first: a lead before its members
     ids = {r["id"] for r in rows}
-    idx = tool_index() if rows else {}
     resumed, failed, started = [], set(), []
+    try:
+        idx = tool_index() if rows else {}
+    except Exception as ex:
+        for run in rows:
+            _fail_interrupted(run, "Warden restarted while this conversation was running and could not pick it up "
+                                   "again (%s). Send a message to continue it." % str(ex)[:120])
+        return [], sorted(ids)
     for run in rows:
-        agent = store.get_agent(run["agent_id"])
-        streak = 0
-        for e in reversed(store.audit_for_run(run["id"])):
-            if e["kind"] == "resumed":
-                streak += 1
-            elif e["kind"] in ("user_message", "final", "approval_decided"):
-                break
-        if run.get("parent_run_id") in failed:
-            _fail_interrupted(run, "Warden restarted while this member was working, and its lead was not resumed.")
-            failed.add(run["id"]); continue
-        if run.get("eval_run_id") or not agent:
-            _fail_interrupted(run, "Warden restarted while this conversation was running. Send a message to continue it.")
-            failed.add(run["id"]); continue
-        if streak >= MAX_RESUMES:
-            _fail_interrupted(run, "Warden restarted during this conversation %d times in a row, so it was not picked up "
-                                   "again automatically. Send a message to continue it." % (streak + 1))
-            failed.add(run["id"]); continue
-        how = _settle_interrupted(run["id"], agent, idx)
-        store.audit(run["id"], agent["id"], "resumed", detail={"how": how, "text":
-                    "Warden restarted during this step; the conversation picked up where it stopped" +
-                    ("" if how != "answered" else " (calls that were in progress are reported to the agent as "
-                                                  "interrupted, not run again)")})
-        resumed.append(run["id"])
-        if run.get("parent_run_id") not in ids:
-            started.append(run["id"])
+        try:
+            _recover_one(run, ids, idx, resumed, failed, started)
+        except Exception as ex:
+            try:
+                _fail_interrupted(run, "Warden restarted while this conversation was running and could not pick it "
+                                       "up again (%s). Send a message to continue it." % str(ex)[:120])
+            except Exception:
+                pass
+            failed.add(run["id"])
+            if run["id"] in resumed:
+                resumed.remove(run["id"])
+            if run["id"] in started:
+                started.remove(run["id"])
     for rid in started:
         if background:
             t = threading.Timer(delay, _advance_logged, args=(rid,)); t.daemon = True; t.start()
         else:
             _advance_logged(rid)
     return resumed, sorted(failed)
+
+def _recover_one(run, ids, idx, resumed, failed, started):
+    """recover_interrupted for one run: fail it, or settle it and mark it for resuming."""
+    run = store.get_run(run["id"])
+    if not run or run["status"] != "running":
+        return                                          # settled meanwhile, e.g. failed by its lead
+    agent = store.get_agent(run["agent_id"])
+    streak = 0
+    for e in reversed(store.audit_for_run(run["id"])):
+        if e["kind"] == "resumed":
+            streak += 1
+        elif e["kind"] in ("user_message", "final", "approval_decided"):
+            break
+    if run.get("parent_run_id") in failed:
+        _fail_interrupted(run, "Warden restarted while this member was working, and its lead was not resumed.")
+        failed.add(run["id"]); return
+    if run.get("eval_run_id") or not agent:
+        _fail_interrupted(run, "Warden restarted while this conversation was running. Send a message to continue it.")
+        failed.add(run["id"]); return
+    if streak >= MAX_RESUMES:
+        _fail_interrupted(run, "Warden restarted during this conversation %d times in a row, so it was not picked up "
+                               "again automatically. Send a message to continue it." % (streak + 1))
+        failed.add(run["id"]); return
+    how = _settle_interrupted(run["id"], agent, idx)
+    store.audit(run["id"], agent["id"], "resumed", detail={"how": how, "text":
+                "Warden restarted during this step; the conversation picked up where it stopped" +
+                ("" if how != "answered" else " (calls that were in progress are reported to the agent as "
+                                              "interrupted, not run again)")})
+    resumed.append(run["id"])
+    if run.get("parent_run_id") not in ids:
+        started.append(run["id"])
 
 def _advance_logged(rid):
     try:
