@@ -28,6 +28,19 @@
 .member{display:flex;gap:11px;align-items:flex-start;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--ink);color:var(--txt);text-decoration:none;transition:border-color .12s}
 .member:hover{border-color:var(--brass-dim)}
 .member .aico{width:32px;height:32px;flex:none}
+.sch{padding:9px 0;border-bottom:1px solid var(--line)}
+.sch.off{opacity:.6}
+.sch .sw{font-weight:600;font-size:13px}
+.sch .st{font-size:12.5px;color:var(--mut);margin-top:2px}
+.sch .sm{font-size:11.5px;color:var(--dim);margin-top:3px}
+.sch .sm a{color:var(--brass)}
+.sch .sa{display:flex;gap:12px;margin-top:4px}
+.schform textarea{min-height:60px;width:100%;margin-top:8px}
+.schform .srow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:var(--mut)}
+.schform input[type=time]{background:var(--ink);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 6px;color-scheme:dark}
+[data-theme=light] .schform input[type=time]{color-scheme:light}
+.schform .days label{display:inline-flex;gap:3px;align-items:center}
+.schform .tzl{color:var(--dim)}
 .member .mn{font-weight:600;font-size:13.5px}
 .member .mm{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.5}
 .member .mm b.a{color:var(--low);font-weight:600}.member .mm b.g{color:var(--high);font-weight:600}
@@ -194,6 +207,39 @@
     <div class="ph">Instructions{% if not readonly %}<a href="{{ url_for('edit_agent', aid=agent.id) }}">Edit</a>{% endif %}</div>
     <div class="instr" id="instr">{{ agent.instructions or 'No instructions.' }}</div>
     {% if (agent.instructions or '')|length > 260 %}<button class="linkbtn" type="button" onclick="const i=document.getElementById('instr');i.classList.toggle('open');this.textContent=i.classList.contains('open')?'Show less':'Show all'">Show all</button>{% endif %}
+  </div>
+
+  <div class="pane" id="schedules">
+    <div class="ph">Schedules</div>
+    {% if schedule_error %}<div style="color:var(--high);font-size:12.5px;margin-bottom:8px">{{ schedule_error }}</div>{% endif %}
+    {% for s in schedules %}
+    <div class="sch {{ '' if s.enabled else 'off' }}">
+      <div class="sw">{{ s.when }}{% if not s.enabled %} &middot; paused{% endif %}</div>
+      <div class="st">{{ s.task }}</div>
+      <div class="sm">{% if s.enabled %}next {{ s.next_local }}{% endif %}{% if s.last_run_id %} &middot; <a href="{{ url_for('run_view', rid=s.last_run_id) }}">last run</a>{% endif %}{% if s.last_note %}<div style="color:var(--med)">{{ s.last_note }}</div>{% endif %}</div>
+      {% if not readonly %}
+      <div class="sa">
+        <form method="post" action="{{ url_for('toggle_schedule', sid=s.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="linkbtn" type="submit">{{ 'Pause' if s.enabled else 'Resume' }}</button></form>
+        <form method="post" action="{{ url_for('delete_schedule', sid=s.id) }}" onsubmit="return confirm('Delete this schedule?')"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="linkbtn" type="submit">Delete</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="none">Runs only when someone starts a conversation.</div>
+    {% endfor %}
+    {% if not readonly %}
+    <details class="wh" {{ 'open' if schedule_error }}><summary>&#9656; Run on a schedule</summary>
+      <form method="post" action="{{ url_for('add_schedule', aid=agent.id) }}" class="schform"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <textarea name="task" placeholder="What it should do each time, as you would ask it" required maxlength="1500"></textarea>
+        <div class="srow"><label>at <input type="time" name="time" value="08:00" required></label><span class="tzl" data-tz-label></span></div>
+        <div class="srow days">{% for d in day_names %}<label><input type="checkbox" name="days" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 < 5 }}>{{ d }}</label>{% endfor %}</div>
+        <input type="hidden" name="tz" value="UTC" data-tz>
+        <button class="btn brass sm" type="submit">Add schedule</button>
+        <div class="none" style="margin-top:6px">Each run is a normal conversation: the same tools, policies, approvals and budget as one you start. Anything that asks first waits in Approvals.</div>
+      </form>
+      <script>(function(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';document.querySelectorAll('[data-tz]').forEach(e=>e.value=z);document.querySelectorAll('[data-tz-label]').forEach(e=>e.textContent=z);}catch(e){}})();</script>
+    </details>
+    {% endif %}
   </div>
 
   <div class="pane">

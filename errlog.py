@@ -30,6 +30,7 @@ AREAS = {
     "conversation": "Conversation",
     "drafting": "Drafting",
     "evals": "Evals",
+    "schedule": "Schedules",
     "telemetry": "Trace export",
     "registry": "Registry search",
     "vault": "Stored secrets",
