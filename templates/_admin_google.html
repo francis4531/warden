@@ -50,6 +50,7 @@
   <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--brass);font-size:13px">One-time setup in Google Cloud</summary>
     <ol class="steps" style="margin-top:10px">
       <li>Nothing to add under Credentials: connectors reuse the sign-in redirect URI, which is already registered. (If you bring your own client below, register <code>{{ redirect_uri }}</code> on it.)</li>
+      <li>In <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Auth Platform, Clients</a>, open the client Warden uses and turn on <b>Use this client for an AI-powered agent</b>. Google's Gmail, Drive, Calendar, Docs and Sheets servers refuse tokens from any other client with "invalid_token", whatever the scopes and APIs.</li>
       <li>Enable the APIs you will use: <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail</a>, Drive, Calendar, Docs, Sheets.</li>
       <li>On the <a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener">OAuth consent screen</a>, add the scopes listed above.</li>
       <li>If your organization uses Google Workspace, set the app's user type to <b>Internal</b>: no verification is needed and every user in the organization can connect. Otherwise keep the app in <b>Testing</b> and add each user as a test user (up to 100) until the app is verified.</li>

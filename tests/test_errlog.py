@@ -175,3 +175,24 @@ def test_a_challenge_header_is_kept_readable():
     said = errlog.scrub('[Bearer realm="https://accounts.google.com/", error="invalid_token"] Bearer ya29.abcdef')
     assert 'realm="https://accounts.google.com/"' in said and 'error="invalid_token"' in said
     assert "ya29.abcdef" not in said
+
+
+class _Resp:
+    def __init__(self, status, www=""):
+        self.status_code = status; self.headers = {"www-authenticate": www}; self.text = ""
+    def json(self):
+        raise ValueError("no body")
+
+class _HTTPErr(Exception):
+    def __init__(self, resp):
+        super().__init__("401"); self.response = resp
+
+
+def test_a_google_401_names_the_client_setting_and_other_providers_are_unchanged(warden):
+    import connection_manager as cm
+    www = 'Bearer realm="https://accounts.google.com/", error="invalid_token"'
+    for cid in ("google_gmail", "google_drive"):
+        said = cm._explain(_HTTPErr(_Resp(401, www)), cm.catalog_mod.BY_ID[cid])
+        assert "AI-powered agent" in said and "every Google connector" in said
+    other = next(e for e in cm.catalog_mod.CATALOG if e.get("provider") != "google")
+    assert "AI-powered agent" not in cm._explain(_HTTPErr(_Resp(401)), other)
