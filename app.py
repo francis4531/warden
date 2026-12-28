@@ -22,7 +22,7 @@ import icons
 import evals
 import oauth
 
-WARDEN_VERSION = "0.34.0"
+WARDEN_VERSION = "0.35.0"
 
 def _build_info():
     """Increment a build number on each new deploy. Identity comes from RENDER_GIT_COMMIT
@@ -71,6 +71,7 @@ DEPLOYED_AT = datetime.datetime.now(_PT).strftime("%Y-%m-%d %H:%M:%S %Z")   # wh
 
 import vault
 import errlog
+import scheduler
 errlog.configure_logging()
 errlog.install()
 app = Flask(__name__)
@@ -95,6 +96,8 @@ def _recover_at_boot():
     except Exception as ex:
         errlog.record("boot", "Could not recover interrupted conversations at boot: %s" % ex, exc=ex)
 threading.Thread(target=_recover_at_boot, daemon=True, name="warden-recover").start()
+if os.environ.get("WARDEN_SCHEDULER", "on").lower() not in ("0", "off", "false", "no"):
+    scheduler.start()                    # runs agents on their schedules; see scheduler.py
 if not vault.from_env():
     errlog.record("boot", "WARDEN_SECRET_KEY is not set; using a generated key in the data dir.", level="warning")
     logging.getLogger("warden").warning("WARDEN_SECRET_KEY is not set; using a generated key in the data dir. "
@@ -1200,6 +1203,36 @@ def _create_template_members(tpl):
                                       owner=current_owner(), icon=mt.get("icon", "")))
     return ids
 
+@app.route("/agent/<aid>/schedules", methods=["POST"])
+def add_schedule(aid):
+    """Any agent, any task: the schedule's task becomes the user's message each time it runs."""
+    ag = _owned_agent(aid)
+    f = request.form
+    try:
+        scheduler.create(aid, ag.get("owner") or "", f.get("task"), f.get("time"), "".join(f.getlist("days")),
+                         f.get("tz") or "UTC")
+    except ValueError as ex:
+        return redirect(url_for("agent", aid=aid, schedule_error=str(ex)[:200]) + "#schedules")
+    return redirect(url_for("agent", aid=aid) + "#schedules")
+
+def _owned_schedule(sid):
+    sch = store.get_schedule(sid)
+    if not sch or (AUTH_ON and (sch.get("owner") or "") != current_owner()):
+        abort(404)
+    return sch
+
+@app.route("/schedules/<sid>/toggle", methods=["POST"])
+def toggle_schedule(sid):
+    sch = _owned_schedule(sid)
+    scheduler.set_enabled(sch, not sch["enabled"])
+    return redirect(url_for("agent", aid=sch["agent_id"]) + "#schedules")
+
+@app.route("/schedules/<sid>/delete", methods=["POST"])
+def delete_schedule(sid):
+    sch = _owned_schedule(sid)
+    store.delete_schedule(sid)
+    return redirect(url_for("agent", aid=sch["agent_id"]) + "#schedules")
+
 @app.route("/agent/<aid>")
 def agent(aid):
     ag, readonly = _viewable_agent(aid)
@@ -1242,7 +1275,9 @@ def agent(aid):
     return render_template("agent.html", agent=ag, task=(request.args.get("task") or "")[:1500], freely=freely, asks=asks, withheld=withheld,
                            counts=counts, missing=missing, runs=runs, team=team, leads=leads,
                            stats=stats, rules=rules, model=rt.model_for(ag),
-                           est_in_rate=est_rate[0], est_base=est_base, live=(rt.mode() == "live"), readonly=readonly)
+                           est_in_rate=est_rate[0], est_base=est_base, live=(rt.mode() == "live"), readonly=readonly,
+                           schedules=[{**s_, "when": scheduler.describe(s_), "next_local": scheduler.next_local(s_)} for s_ in store.list_schedules(agent_id=aid)],
+                           schedule_error=(request.args.get("schedule_error") or "")[:200], day_names=scheduler.DAY_NAMES)
 
 def _advance_bg(rid):
     """Run the agent loop in the background so the browser isn't blocked."""
@@ -1327,7 +1362,7 @@ def _fmt_event(e):
     kind = e["kind"]
     if kind in ("run_started", "user_message"):
         text = d.get("input") or d.get("text") or ""
-    elif kind in ("final", "thought", "error", "budget_stop", "refused", "model_retry", "web_unavailable", "resumed"):
+    elif kind in ("final", "thought", "error", "budget_stop", "refused", "model_retry", "web_unavailable", "resumed", "scheduled"):
         text = d.get("text", "")
     elif kind in ("delegation", "delegation_result"):
         text = d.get("task") or d.get("result") or ""

@@ -104,6 +104,9 @@ def init():
     if "identity" not in ccols:
         c.execute("ALTER TABLE connections ADD COLUMN identity TEXT")       # who the credential acts as, when known
     c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS schedules(id TEXT PRIMARY KEY, agent_id TEXT, owner TEXT, task TEXT, "
+              "time_hm TEXT, days TEXT, tz TEXT, enabled INTEGER, next_run_at TEXT, last_run_at TEXT, "
+              "last_run_id TEXT, last_note TEXT, created_at TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS errors(id TEXT PRIMARY KEY, ts TEXT, area TEXT, level TEXT, message TEXT, "
               "owner TEXT, run_id TEXT, context TEXT, trace TEXT)")
     c.execute("CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts)")
@@ -180,6 +183,7 @@ def delete_agent(aid):
     c.close()
     for sid in suites:                      # its eval suites go with it: a clean slate is a clean slate
         delete_suite(sid)
+    c = _conn(); c.execute("DELETE FROM schedules WHERE agent_id=?", (aid,)); c.commit(); c.close()   # and its schedules
     c = _conn()
     c.execute("DELETE FROM approvals WHERE agent_id=? AND status='pending'", (aid,))
     c.execute("DELETE FROM annotations WHERE run_id IN (SELECT id FROM runs WHERE agent_id=?)", (aid,))
@@ -356,6 +360,51 @@ def _mirror(run_id, agent_id, kind, detail, exc):
                       run_id=run_id, context={"agent": agent_id, "kind": kind}, exc=exc, level=_MIRRORED[kind])
     except Exception:
         pass
+
+# ---- schedules (see scheduler.py) ----
+def create_schedule(agent_id, owner, task, time_hm, days, tz, next_run_at):
+    sid = _id("sch"); c = _conn()
+    c.execute("INSERT INTO schedules(id,agent_id,owner,task,time_hm,days,tz,enabled,next_run_at,created_at) "
+              "VALUES(?,?,?,?,?,?,?,1,?,?)", (sid, agent_id, owner or "", task, time_hm, days, tz, next_run_at, now()))
+    c.commit(); c.close(); return sid
+
+def get_schedule(sid):
+    c = _conn(); r = c.execute("SELECT * FROM schedules WHERE id=?", (sid,)).fetchone(); c.close()
+    return dict(r) if r else None
+
+def list_schedules(agent_id=None, owner=None):
+    q, args = "SELECT * FROM schedules WHERE 1=1", []
+    if agent_id is not None:
+        q += " AND agent_id=?"; args.append(agent_id)
+    if owner is not None:
+        q += " AND owner=?"; args.append(owner)
+    c = _conn(); rows = c.execute(q + " ORDER BY created_at", args).fetchall(); c.close()
+    return [dict(r) for r in rows]
+
+def due_schedules(at):
+    c = _conn()
+    rows = c.execute("SELECT * FROM schedules WHERE enabled=1 AND next_run_at<=? ORDER BY next_run_at", (at,)).fetchall()
+    c.close(); return [dict(r) for r in rows]
+
+def claim_schedule(sid, expected_next, new_next):
+    """Move a schedule's next run forward, only if nobody else did first. True when this caller
+    owns the firing, so a firing is never run twice (two threads, two workers, a restart)."""
+    c = _conn()
+    n = c.execute("UPDATE schedules SET next_run_at=? WHERE id=? AND enabled=1 AND next_run_at=?",
+                  (new_next, sid, expected_next)).rowcount
+    c.commit(); c.close(); return n == 1
+
+def update_schedule(sid, **fields):
+    allowed = {"enabled", "next_run_at", "last_run_at", "last_run_id", "last_note"}
+    sets = [(k, v) for k, v in fields.items() if k in allowed]
+    if not sets:
+        return
+    c = _conn()
+    c.execute("UPDATE schedules SET %s WHERE id=?" % ",".join("%s=?" % k for k, _ in sets), [v for _, v in sets] + [sid])
+    c.commit(); c.close()
+
+def delete_schedule(sid):
+    c = _conn(); c.execute("DELETE FROM schedules WHERE id=?", (sid,)); c.commit(); c.close()
 
 # ---- error log (see errlog.py) ----
 def record_error(area, level, message, owner="", run_id="", context=None, trace=None):

@@ -30,6 +30,7 @@ AREAS = {
     "conversation": "Conversation",
     "drafting": "Drafting",
     "evals": "Evals",
+    "schedule": "Schedules",
     "telemetry": "Trace export",
     "registry": "Registry search",
     "vault": "Stored secrets",
@@ -47,7 +48,8 @@ def _secret_key(k):
     return any((" " + m.replace("_", " ") + " ") in joined for m in _SECRET_KEYS)
 
 _SCRUB = [
-    (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]+=*", re.I), "Bearer [token]"),
+    # a token after "Bearer", but not a challenge header's own fields (Bearer realm="...", error="...")
+    (re.compile(r"\bBearer\s+(?!(?:realm|error|error_description|scope|resource_metadata)=)[A-Za-z0-9._~+/-]+=*", re.I), "Bearer [token]"),
     (re.compile(r"\bya29\.[A-Za-z0-9._-]+"), "[token]"),                        # Google access token
     (re.compile(r"\b1//[A-Za-z0-9._-]{20,}"), "[token]"),                       # Google refresh token
     (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*"), "[token]"),   # JWT

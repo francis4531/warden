@@ -86,8 +86,13 @@ def _explain(e, cat):
         if detail:
             return "%s answered %s: %s" % (vendor, status, detail[:400])
         if status == 401:
-            hint = ("Google rejected the token (invalid_token). Check that the %s API is enabled in the Google Cloud project that owns the OAuth client, and that %s access was ticked on the consent page. Then disconnect and connect again."
-                    % (vendor, vendor)) if (cat or {}).get("provider") == "google" else \
+            # When every Google server refuses the token at once, the usual cause is the OAuth client
+            # itself: Google's MCP servers only accept tokens from a client marked for AI agents.
+            hint = ("Google rejected the token (invalid_token). The usual cause: the OAuth client is not marked "
+                    "\"Use this client for an AI-powered agent\" (Google Auth Platform, Clients, open the client Warden "
+                    "uses). An admin turns it on once for every Google connector. If it is on, check that the %s API "
+                    "is enabled in the client's project and that %s access was ticked on the consent page. Then "
+                    "disconnect and connect again." % (vendor, vendor)) if (cat or {}).get("provider") == "google" else \
                    "%s rejected the token (401): check it and try again; if it persists, the token lacks the scope this server needs." % vendor
             return hint + ((" [" + www[:80] + "]") if www else "")
         if status == 403:

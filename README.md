@@ -400,6 +400,29 @@ Overview runs on every load. An editor with database access but without the secr
 cannot recompute a link. Someone with both can still rewrite history; to close that,
 copy the head from `/audit` to a place the app cannot write.
 
+## Schedules
+
+Any agent can run on its own: on the agent's page, **Schedules**, say what it should do each
+time (as you would ask it), the time of day and the days. Times are in the owner's time zone,
+taken from their browser, and follow daylight saving. Nothing about a schedule is specific to
+an agent or a connector.
+
+A scheduled run is an ordinary conversation started with that task as the user's message, so
+everything that governs a conversation governs it: the agent's own grants, the admin's
+policies, risk tiers and approvals (a call that asks first waits in Approvals until the owner
+decides), per-run and daily budget caps, the audit log and the error log. The conversation
+opens with a "Started by a schedule" entry.
+
+- Each firing is claimed in the database before it runs, so it never runs twice.
+- A firing missed while Warden was down runs late if it is within 6 hours
+  (`WARDEN_SCHEDULE_LATE_HOURS`), and is otherwise skipped and logged.
+- If the schedule's previous run is still going or waiting on an approval, the new firing is
+  skipped and logged rather than piling up.
+- Pausing and resuming never replays missed firings. Deleting an agent deletes its schedules.
+  The admin sees every agent's schedules, read-only. Up to 10 per agent.
+- The loop checks every 30 seconds (`WARDEN_SCHEDULE_SCAN_SECONDS`); `WARDEN_SCHEDULER=off`
+  turns it off.
+
 ## Error log
 
 Every failure Warden sees is kept in one place, the **Error log** (in both navs), and written
