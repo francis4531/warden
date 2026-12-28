@@ -79,10 +79,18 @@ app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SECURE=os.environ.get("WARDEN_INSECURE_COOKIES", "") != "1" and bool(os.environ.get("RENDER") or os.environ.get("WARDEN_HTTPS", "")),
                   PERMANENT_SESSION_LIFETIME=datetime.timedelta(days=14))
 store.init()
-_resumed, _orphans = rt.recover_interrupted()
-if _resumed or _orphans:
-    logging.getLogger("warden").warning("at boot: %d interrupted conversation(s) resumed, %d marked interrupted",
-                                        len(_resumed), len(_orphans))
+def _recover_at_boot():
+    """Pick up conversations a restart interrupted. It runs beside startup, never inside it:
+    it reconnects MCP servers first, which can take minutes, and a failure here must not stop
+    Warden from serving."""
+    try:
+        resumed, orphans = rt.recover_interrupted()
+        if resumed or orphans:
+            logging.getLogger("warden").warning("at boot: %d interrupted conversation(s) resumed, %d marked interrupted",
+                                                len(resumed), len(orphans))
+    except Exception:
+        logging.getLogger("warden").exception("could not recover interrupted conversations at boot")
+threading.Thread(target=_recover_at_boot, daemon=True, name="warden-recover").start()
 if not vault.from_env():
     logging.getLogger("warden").warning("WARDEN_SECRET_KEY is not set; using a generated key in the data dir. "
                                         "Set it in production so sessions and secrets survive a disk change.")

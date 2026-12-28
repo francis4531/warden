@@ -256,11 +256,13 @@ def test_refusal_is_reported_and_the_conversation_can_continue(warden, monkeypat
     assert r["status"] == "done" and ref and "declined" in ref[0]["detail"]["text"] and "cyber" in ref[0]["detail"]["text"]
     assert not any(e["kind"] in ("final", "thought") for e in ev), "no empty or partial answer is presented"
     assert all(m["role"] != "assistant" for m in r["transcript"]), "the refused turn is not kept"
+    assert r["transcript"][-1]["content"] == rt.REFUSED_NOTE, "the declined message is not sent again"
     assert rt._final_text(r).startswith("[refused] The model declined"), "a team lead gets a labelled result, not empty text"
     tr = r["transcript"]; tr.append({"role": "user", "content": "ok, something else"})
     store.update_run(rid, status="running", transcript=tr)
     r = rt.advance(rid)
     assert r["status"] == "done" and [e for e in store.audit_for_run(rid) if e["kind"] == "final"][-1]["detail"]["text"] == "happy to help"
+    assert "something the model declines" not in json.dumps(seen[1]), "the follow-up does not carry the declined text"
 
 
 # ---- web tools refused by the provider ----
@@ -325,3 +327,48 @@ def test_admin_saving_web_access_clears_the_refusal_flag(warden, client):
     login(client, ADMIN, hat="admin")
     client.post("/catalog/web", data={"search": "1", "fetch": "1", "max_uses": "5"})
     assert rt.web_refusal() is None
+
+
+def test_refusal_after_tool_results_keeps_the_results(warden, monkeypatch):
+    store, rt = warden["store"], warden["rt"]
+    aid = store.create_agent("F2", "x", rt.MODEL_DEFAULT, [K("lookup_customer")], owner="f2@x.com")
+    rid = store.create_run(aid, "Look up customer AC-1001")
+    n = {"i": 0}
+    def fake(system, messages, tools, model=None, **kw):
+        n["i"] += 1
+        if n["i"] == 1:
+            return {"stop_reason": "tool_use", "usage": {}, "model": "fake",
+                    "content": [{"type": "tool_use", "id": "t1", "name": K("lookup_customer"), "input": {"account_id": "AC-1001"}}]}
+        return {"stop_reason": "refusal", "content": [], "usage": {}, "model": "fake", "stop_details": None}
+    monkeypatch.setattr(rt, "_call_model", fake)
+    r = rt.advance(rid)
+    assert r["status"] == "done"
+    last = r["transcript"][-1]
+    assert last["role"] == "user" and last["content"][0]["tool_use_id"] == "t1", "a tool result is never dropped from its call"
+
+
+def test_cut_off_count_resets_after_a_good_reply(warden, monkeypatch):
+    store, rt = warden["store"], warden["rt"]
+    aid = store.create_agent("C3", "x", rt.MODEL_DEFAULT, [K("lookup_customer")], owner="c3@x.com")
+    rid = store.create_run(aid, "three big pieces")
+    cut = {"stop_reason": "max_tokens", "usage": {}, "model": "fake",
+           "content": [{"type": "tool_use", "id": "cut", "name": K("lookup_customer"), "input": {}}]}
+    def good(i):
+        return {"stop_reason": "tool_use", "usage": {}, "model": "fake",
+                "content": [{"type": "tool_use", "id": "ok%d" % i, "name": K("lookup_customer"), "input": {"account_id": "AC-1001"}}]}
+    script = [cut, good(1), cut, good(2), cut,
+              {"stop_reason": "end_turn", "content": [{"type": "text", "text": "all three done"}], "usage": {}, "model": "fake"}]
+    n = {"i": 0}
+    def fake(system, messages, tools, model=None, **kw):
+        r = script[n["i"]]; n["i"] += 1; return r
+    monkeypatch.setattr(rt, "_call_model", fake)
+    r = rt.advance(rid)
+    assert r["status"] == "done", "three cut-offs that were not in a row do not stop the run"
+    assert [e for e in store.audit_for_run(rid) if e["kind"] == "final"][-1]["detail"]["text"] == "all three done"
+
+
+def test_retry_after_zero_still_waits(warden, monkeypatch):
+    rt = warden["rt"]
+    sleeps, calls = _fake_client(monkeypatch, rt, [_Busy(529, "0"), _Busy(529, "0.2"), "ok"])
+    rt._call_model("s", [{"role": "user", "content": "hi"}], [])
+    assert sleeps == [1.0, 1.0]

@@ -376,10 +376,12 @@ continue rather than shown as final. If it was cut off while writing a tool call
 in that reply runs and the agent is asked to make the call again with a shorter input;
 after `MAX_CUT_CALLS` (2) such retries in a row the run stops with an error. When the
 model declines a request (stop reason `refusal`), the conversation shows that it declined
-and the category, the refused turn is left out of the transcript, and the user can
+and the category, the refused turn is left out of the transcript (and when the user's own message
+was declined, a short note replaces it so it is not sent again), and the user can
 rephrase and carry on.
 
-Conversations a restart or deploy left running are picked up again at boot where their
+Conversations a restart or deploy left running are picked up again after boot (on a
+background thread, so a slow MCP server or an error there never holds up startup) where their
 transcript stopped. A tool call that was in progress runs again only if it is a read (or a
 hand-off, which finds its member run already at work); any other call is never repeated:
 if the audit log shows it finished, its recorded result is handed back, otherwise the agent
