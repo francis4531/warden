@@ -110,6 +110,7 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS errors(id TEXT PRIMARY KEY, ts TEXT, area TEXT, level TEXT, message TEXT, "
               "owner TEXT, run_id TEXT, context TEXT, trace TEXT)")
     c.execute("CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts)")
+    c.execute("CREATE INDEX IF NOT EXISTS errors_owner_ts ON errors(owner, ts)")
     c.executescript("""
     CREATE TABLE IF NOT EXISTS eval_suites(
       id TEXT PRIMARY KEY, agent_id TEXT, owner TEXT, name TEXT, created_at TEXT);

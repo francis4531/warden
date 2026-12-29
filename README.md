@@ -451,7 +451,9 @@ The admin Overview counts the last 24 hours and shows the latest. Tokens, keys, 
 authorization codes and conversation messages are never kept: sensitive keys are replaced with
 `[redacted]` and token-shaped values are scrubbed wherever they appear. User emails stay in
 Warden's database (so the admin can see who was affected) and are scrubbed from the server
-log line. The newest 5,000 entries are kept.
+log line. The newest 5,000 entries are kept, and one user can add at most 60 in an hour
+(`WARDEN_ERRORS_PER_USER_HOUR`): past that, a single note says so and the rest of the hour
+goes to the server log only, so no one user can push everyone else's failures out.
 
 What the log cannot see: a worker that gunicorn kills for timing out, or a process the host
 stops, ends before Warden can write anything. Render's own logs show those.

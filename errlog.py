@@ -13,11 +13,15 @@ that look sensitive are replaced with [redacted] and token-shaped values are scr
 wherever they appear. User emails are kept in the database so the admin can see who was
 affected, but they are scrubbed from the server log line, which leaves Warden.
 """
-import json, logging, re, sys, threading, traceback
+import datetime, json, logging, os, re, sys, threading, traceback
 
 log = logging.getLogger("warden")
 
 KEEP = 5000          # entries kept; older ones are pruned as new ones arrive
+PER_USER_HOUR = int(os.environ.get("WARDEN_ERRORS_PER_USER_HOUR", "60"))
+# Entries one user can add to the stored log in an hour. The log is shared by the whole
+# studio, so one user (or anyone, while sign-in is open) must not be able to push everyone
+# else's failures out. Past the limit, entries still go to the server log.
 
 AREAS = {
     "page": "Page crashed",
@@ -95,6 +99,18 @@ def _trace(exc):
 class _NotKept(Exception):
     pass
 
+def _under_limit(store, owner):
+    """True while this user may still add to the stored log this hour. The entry that reaches
+    the limit is replaced by one note saying the rest of the hour goes to the server log."""
+    since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).isoformat()
+    n = sum(store.error_counts(since, owner=owner).values())
+    if n < PER_USER_HOUR - 1:
+        return True
+    if n == PER_USER_HOUR - 1:
+        store.record_error("page", "warning", "%d entries for this user in the last hour; further entries this hour "
+                           "go to the server log only" % PER_USER_HOUR, owner=owner)
+    return False
+
 def record(area, message, owner=None, run_id=None, context=None, exc=None, level="error", keep=True):
     """Keep one failure. Returns the entry's id (a reference users can quote), or None.
     keep=False writes the server log line only: for events anyone can cause without signing
@@ -109,6 +125,8 @@ def record(area, message, owner=None, run_id=None, context=None, exc=None, level
             if not keep:
                 raise _NotKept()
             import store
+            if owner and not _under_limit(store, owner):
+                raise _NotKept()
             eid = store.record_error(area, "warning" if lvl == logging.WARNING else "error", msg,
                                      owner=owner or "", run_id=run_id or "", context=ctx, trace=_trace(exc))
         except _NotKept:
