@@ -232,3 +232,17 @@ def test_a_providers_error_text_is_cut_short(warden, monkeypatch):
     rt._log_tool_error(rid, {"id": aid}, K("lookup_customer"), "Gmail", {"error": "provider_error", "message": long}, None)
     e = store.list_errors(owner="el13@x.com", area="tool")[0]
     assert len(e["message"]) < 280 and e["message"].endswith("...")
+
+
+def test_one_user_cannot_flood_the_shared_log(client, warden, monkeypatch):
+    import errlog
+    store = warden["store"]
+    monkeypatch.setattr(errlog, "PER_USER_HOUR", 5)
+    errlog.record("boot", "someone else's real failure fl0")
+    login(client, "flood@x.com", csrf_exempt=False)
+    for _ in range(20):
+        client.post("/run", data={"agent_id": "x"})
+    mine = store.list_errors(owner="flood@x.com", limit=100)
+    assert len(mine) == 5 and "server log only" in mine[0]["message"]
+    assert any(e["message"] == "someone else's real failure fl0" for e in store.list_errors(limit=5000))
+    assert errlog.record("connect", "other user still logged", owner="calm@x.com"), "the limit is per user"
