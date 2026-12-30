@@ -132,28 +132,28 @@
 <div class="section-h"><span class="lbl">The risk model</span></div>
 <div class="grid g3">
   <div class="card"><div style="display:flex;align-items:center;gap:9px;margin-bottom:7px"><span class="stamp LOW">LOW</span><b>Reads, auto-run</b></div>
-    <div style="color:var(--mut);font-size:13px">Lookups, searches, file reads. No side effects, so the agent runs them on its own.</div></div>
+    <div class="u-mut u-fs13">Lookups, searches, file reads. No side effects, so the agent runs them on its own.</div></div>
   <div class="card"><div style="display:flex;align-items:center;gap:9px;margin-bottom:7px"><span class="stamp MED">MED</span><b>Reversible writes</b></div>
-    <div style="color:var(--mut);font-size:13px">Opening a ticket and the like. Runs automatically, but logged prominently.</div></div>
+    <div class="u-mut u-fs13">Opening a ticket and the like. Runs automatically, but logged prominently.</div></div>
   <div class="card"><div style="display:flex;align-items:center;gap:9px;margin-bottom:7px"><span class="stamp HIGH">HIGH</span><b>Irreversible, gated</b></div>
-    <div style="color:var(--mut);font-size:13px">Moving money, writing files, creating PRs. Pauses for human approval before it runs.</div></div>
+    <div class="u-mut u-fs13">Moving money, writing files, creating PRs. Pauses for human approval before it runs.</div></div>
 </div>
-<p class="sub" style="margin-top:14px">Unrecognized tools default to HIGH. A tool from a server Warden has never seen is gated until a human decides otherwise, rather than trusted by default. <b>Policies</b> then layer on top of these tiers, spend caps, auto-approval thresholds, rate limits, and time windows, so the gate can escalate, relax below a threshold, or deny outright based on the actual arguments.</p>
+<p class="sub u-mt14">Unrecognized tools default to HIGH. A tool from a server Warden has never seen is gated until a human decides otherwise, rather than trusted by default. <b>Policies</b> then layer on top of these tiers, spend caps, auto-approval thresholds, rate limits, and time windows, so the gate can escalate, relax below a threshold, or deny outright based on the actual arguments.</p>
 
 <div class="section-h"><span class="lbl">A run&rsquo;s life</span></div>
 <div class="ledger">
-  <div class="ev" style="grid-template-columns:170px 1fr"><span class="kind" style="color:var(--mut)">running</span><span class="detail">the agent is reading and calling low/medium tools</span></div>
+  <div class="ev" style="grid-template-columns:170px 1fr"><span class="kind u-mut">running</span><span class="detail">the agent is reading and calling low/medium tools</span></div>
   <div class="ev" style="grid-template-columns:170px 1fr"><span class="kind k-approval_request">awaiting approval</span><span class="detail">a high-risk tool is held; a human must approve or deny</span></div>
   <div class="ev" style="grid-template-columns:170px 1fr"><span class="kind k-final">done</span><span class="detail">the agent finished; the full trace is in the audit log</span></div>
 </div>
 
 <div class="section-h"><span class="lbl">Right now</span></div>
 <div class="card">
-  <div style="color:var(--mut);font-size:13.5px"><b style="color:var(--txt)">{{ servers|length }}</b> server(s) connected exposing <b style="color:var(--txt)">{{ tools|length }}</b> governed tools:</div>
+  <div style="color:var(--mut);font-size:13.5px"><b class="u-txt">{{ servers|length }}</b> server(s) connected exposing <b class="u-txt">{{ tools|length }}</b> governed tools:</div>
   <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">
     {% for s in servers %}<span class="pill {{ 'done' if s.status=='connected' }}">{{ s.name }} &middot; {{ s.tool_count }} tools</span>{% endfor %}
   </div>
-  <div style="margin-top:14px"><a class="btn ghost sm" href="{{ url_for('connections') }}">Manage connections &rarr;</a>
+  <div class="u-mt14"><a class="btn ghost sm" href="{{ url_for('connections') }}">Manage connections &rarr;</a>
   <a class="btn brass sm" href="{{ url_for('new_agent') }}" style="margin-left:8px">Build an agent &rarr;</a></div>
 </div>
 {% endblock %}

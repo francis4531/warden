@@ -12,19 +12,19 @@
 .person>summary .em{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .person>summary .sub{font-size:11.5px;color:var(--dim);margin-top:2px}
 .person>summary .n{font-family:var(--mono);font-size:13px}
-.person>summary .n small{display:block;font-family:var(--body);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.person>summary .n small{display:block;font-family:var(--body);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:2px}
 .person>summary .n.warn{color:var(--med)}
-.person .chev{font-size:10px;color:var(--dim);transition:transform .15s}
+.person .chev{font-size:11px;color:var(--dim);transition:transform .15s}
 .person[open]>summary .chev{transform:rotate(90deg)}
 .person .body{border-top:1px solid var(--line);padding:6px 16px 14px}
-.hdr{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,.7fr)) auto;gap:12px;padding:0 16px 8px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.hdr{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,.7fr)) auto;gap:12px;padding:0 16px 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .arow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13px}
 .arow:first-child{border-top:none}
 .arow .an{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .am{font-family:var(--mono);font-size:12px;color:var(--mut);white-space:nowrap}
 .arow a{color:inherit;text-decoration:none}
 .arow a:hover{color:var(--brass)}
-.tag{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--mut);margin-left:6px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--mut);margin-left:6px}
 .reqline{font-size:12.5px;color:var(--mut);padding:8px 0 0}
 .reqline a{color:var(--brass)}
 @media (max-width:900px){.person>summary,.hdr{grid-template-columns:1fr 1fr 1fr}.hdr{display:none}}
@@ -33,10 +33,10 @@
 <div class="page-h">
   <div class="eyebrow">Studio</div>
   <h1>All users and their agents.</h1>
-  <p class="sub">Studio, then user, then agent, then conversation. Open a user for their agents, an agent for its conversations, a conversation for every step. Reading is yours; acting stays with the owner, and opening someone else's conversation is itself an audit event.</p>
+  <p class="sub">Open a user for their agents, an agent for its conversations. Acting stays with the owner; opening a conversation is on the record.</p>
 </div>
 
-<div class="grid g4" style="margin-bottom:22px">
+<div class="grid g4 u-mb22">
   <div class="card k"><span class="kv">{{ totals.users }}</span><span class="kl">Users</span><span class="kd">{{ totals.agents }} agent{{ '' if totals.agents==1 else 's' }} between them</span></div>
   <div class="card k"><span class="kv" style="color:{{ 'var(--low)' if totals.active else 'var(--txt)' }}">{{ totals.active }}</span><span class="kl">Active now</span><span class="kd">running or waiting &middot; {{ totals.runs }} conversation{{ '' if totals.runs==1 else 's' }} all time</span></div>
   <a class="card k" href="{{ url_for('approvals') }}"><span class="kv" style="color:{{ 'var(--med)' if (totals.pending or totals.requests) else 'var(--txt)' }}">{{ totals.pending + totals.requests }}</span><span class="kl">Waiting on a human</span><span class="kd">{{ totals.pending }} action{{ '' if totals.pending==1 else 's' }} on hold &middot; {{ totals.requests }} connection request{{ '' if totals.requests==1 else 's' }}</span></a>
@@ -65,7 +65,7 @@
 </div>
 <style>
 table.dom{width:100%;border-collapse:collapse;font-size:13px}
-table.dom th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:500;text-align:left;padding:0 8px 8px 0}
+table.dom th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:500;text-align:left;padding:0 8px 8px 0}
 table.dom td{padding:9px 8px 9px 0;border-top:1px solid var(--line);vertical-align:top}
 table.dom .r{text-align:right;padding-right:16px}
 table.dom .n{font-family:var(--mono);font-size:12.5px}

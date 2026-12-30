@@ -9,28 +9,28 @@
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .chk{border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:var(--ink)}
 .chk .nm{font-size:13px;font-weight:600;line-height:1.35}
-.chk .kt{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.chk .kt{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .chk .rate{display:flex;align-items:baseline;gap:8px;margin-top:6px}
 .chk .rate .score{font-size:18px}
 .chk .rate .sub{font-family:var(--mono);font-size:11px;color:var(--mut)}
 .bar{height:5px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:7px}
 .bar i{display:block;height:100%;background:var(--low)}.bar.m i{background:var(--med)}.bar.b i{background:var(--high)}
 .matrix{width:100%;border-collapse:collapse;font-size:12.5px}
-.matrix th{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:bottom;font-weight:500}
+.matrix th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:bottom;font-weight:500}
 .matrix td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .matrix td.case{min-width:280px;max-width:420px}
 .matrix td.case a{color:var(--txt);text-decoration:none}
 .matrix td.case a:hover{color:var(--brass)}
-.matrix .meta{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:3px}
+.matrix .meta{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:3px}
 .cell{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:6px;white-space:nowrap;cursor:default}
 .cell.p{color:var(--low);background:color-mix(in srgb,var(--low) 12%,var(--ink))}
 .cell.f{color:var(--high);background:color-mix(in srgb,var(--high) 12%,var(--ink))}
 .cell.s{color:var(--dim);background:var(--ink3)}
 .jl{display:inline-flex;gap:3px;margin-left:5px}
-.jl button{font-family:var(--mono);font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:transparent;color:var(--mut);cursor:pointer}
+.jl button{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:transparent;color:var(--mut);cursor:pointer}
 .jl button.on{color:var(--txt);border-color:var(--brass)}
 .cmp{display:grid;grid-template-columns:1fr auto auto auto;gap:6px 16px;font-size:13px;align-items:center}
-.cmp .h{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.cmp .h{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .delta.up{color:var(--low)}.delta.down{color:var(--high)}.delta.flat{color:var(--dim)}
 .snap{font-family:var(--mono);font-size:12px;color:var(--mut);line-height:1.7}
 .snap b{color:var(--txt);font-weight:600}
@@ -39,8 +39,8 @@
 </style>
 
 {% set sc = (er.summary or {}).get('score') %}
-<div class="page-h" style="margin-bottom:18px">
-  <div class="eyebrow"><a href="{{ url_for('evals_home') }}" style="color:var(--brass)">Evals</a> &middot; <a href="{{ url_for('suite', sid=suite.id) }}" style="color:var(--brass)">{{ suite.name }}</a> &middot; run</div>
+<div class="page-h u-mb18">
+  <div class="eyebrow"><a class="u-brass" href="{{ url_for('evals_home') }}">Evals</a> &middot; <a class="u-brass" href="{{ url_for('suite', sid=suite.id) }}">{{ suite.name }}</a> &middot; run</div>
   <div style="display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap">
     <div>
       <h1 style="margin-bottom:4px">{{ er.label or 'Eval run' }}</h1>
@@ -71,7 +71,7 @@
 <div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <form method="get" style="display:flex;gap:8px;align-items:center;margin:0">
     <span style="font-size:13px;color:var(--mut)">Compare with</span>
-    <select name="compare" onchange="this.form.submit()" style="margin:0;width:auto">
+    <select aria-label="Compare with run" name="compare" onchange="this.form.submit()" style="margin:0;width:auto">
       <option value="">another run…</option>
       {% for o in others %}<option value="{{ o.id }}" {{ 'selected' if cmp and cmp.run.id==o.id }}>{{ o.label or 'run' }} &middot; {{ o.created_at[:16].replace('T',' ') }}{% if o.summary and o.summary.score is not none %} &middot; {{ (o.summary.score*100)|round|int }}%{% endif %}</option>{% endfor %}
     </select>
@@ -81,7 +81,7 @@
 
 {% if cmp %}
 <div class="section-h"><span class="lbl">This run vs {{ cmp.run.label or 'run' }}</span></div>
-<div class="card" style="margin-bottom:18px">
+<div class="card u-mb18">
   {% if cmp.regressions %}<div class="alert"><b>{{ cmp.regressions|length }} check{{ '' if cmp.regressions|length==1 else 's' }} got worse.</b> A change that helps one check can hurt another; look at all of them before keeping this variant.</div>
   {% else %}<div class="ok"><b>No regressions.</b> Nothing scored lower than in {{ cmp.run.label or 'the other run' }}.</div>{% endif %}
   <div class="cmp">
@@ -94,18 +94,18 @@
     {% endfor %}
   </div>
   <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-    <div style="font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:8px">What changed in the agent</div>
+    <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:8px">What changed in the agent</div>
     {% if cmp.changed %}<div class="snap">{% for k,(a,b) in cmp.changed.items() %}<b>{{ k }}</b>: {{ a }} &rarr; {{ b }}<br>{% endfor %}</div>{% endif %}
     {% if cmp.diff %}
-    <div class="argcode" style="margin-top:8px"><div class="argcode-h"><span class="fn">instructions</span><span class="diffstat"><span class="a">+{{ cmp.added }}</span> <span class="d">&minus;{{ cmp.removed }}</span></span></div>
+    <div class="argcode u-mt8"><div class="argcode-h"><span class="fn">instructions</span><span class="diffstat"><span class="a">+{{ cmp.added }}</span> <span class="d">&minus;{{ cmp.removed }}</span></span></div>
       <div class="diffbody">{% for ln in cmp.diff %}<div class="dl {{ 'add' if ln.sign=='+' else 'del' if ln.sign=='-' else 'hunk' if ln.sign=='@' else 'ctx' }}">{{ (ln.sign + ' ' if ln.sign in '+-' else ('' if ln.sign=='@' else '  ')) ~ ln.text }}</div>{% endfor %}</div></div>
-    {% elif not cmp.changed %}<div style="color:var(--mut);font-size:13px">Same instructions, model, tools, and budget. Any difference here is run-to-run variance, which is worth knowing too.</div>{% endif %}
+    {% elif not cmp.changed %}<div class="u-mut u-fs13">Same instructions, model, tools, and budget. Any difference here is run-to-run variance, which is worth knowing too.</div>{% endif %}
   </div>
 </div>
 {% endif %}
 
 <div class="section-h"><span class="lbl">By check</span></div>
-<div class="card" style="margin-bottom:18px">
+<div class="card u-mb18">
   <div class="checks">
     {% for c in cols %}
     <div class="chk">
@@ -121,12 +121,12 @@
   </div>
   {% if align.labeled or cols|selectattr('kind','equalto','judge')|list %}
   <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)">
-    Judge alignment: {% if align.labeled %}<b style="color:var(--txt)">{{ align.agree }}</b> agree, <b style="color:var(--high)">{{ align.disagree }}</b> disagree across {{ align.labeled }} labeled verdict{{ '' if align.labeled==1 else 's' }}, judge error rate <b style="color:var(--txt)">{{ (align.error_rate*100)|round|int }}%</b>. Read judge scores with that error in mind.{% else %}mark judge verdicts below as Agree or Disagree to measure how often the judge is wrong.{% endif %}
+    Judge alignment: {% if align.labeled %}<b class="u-txt">{{ align.agree }}</b> agree, <b class="u-high">{{ align.disagree }}</b> disagree across {{ align.labeled }} labeled verdict{{ '' if align.labeled==1 else 's' }}, judge error rate <b class="u-txt">{{ (align.error_rate*100)|round|int }}%</b>. Read judge scores with that error in mind.{% else %}mark judge verdicts below as Agree or Disagree to measure how often the judge is wrong.{% endif %}
   </div>
   {% endif %}
 </div>
 
-<div class="section-h"><span class="lbl">By case</span><span style="font-size:12px;color:var(--dim)">hover a cell for the reason; click a case to open its conversation</span></div>
+<div class="section-h"><span class="lbl">By case</span><span class="u-fs12 u-dim">hover a cell for the reason; click a case to open its conversation</span></div>
 <div class="card" style="overflow-x:auto">
   <table class="matrix">
     <thead><tr><th>case</th>{% for c in cols %}<th>{{ c.name }}</th>{% endfor %}</tr></thead>

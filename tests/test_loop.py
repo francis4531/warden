@@ -121,7 +121,7 @@ def test_telemetry_payloads_off_by_default_and_span_name_has_no_user_text(warden
 def test_sandbox_note_says_tools_are_real(client):
     login(client, "n@x.com")
     html = client.get("/app").data.decode()
-    assert "a connected system is really called" in html
+    assert "Tools, approvals and the audit log are real" in html
 
 
 # ---- model call retries, output limit, refusals ----

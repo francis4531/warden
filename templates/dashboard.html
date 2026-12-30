@@ -21,14 +21,14 @@
 .ctx{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--dim)}
 .ctx a{color:var(--mut)}
 .need{border:1px solid color-mix(in srgb,var(--med) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--med) 5%,var(--ink2));margin-bottom:22px;overflow:hidden}
-.need .nh{padding:10px 16px;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--med);border-bottom:1px solid var(--line)}
+.need .nh{padding:10px 16px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--med);border-bottom:1px solid var(--line)}
 .need .nr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
 .need .nr:first-of-type{border-top:none}
 .need .nr .aico{width:24px;height:24px}
 .need .nr .t{font-size:13.5px;font-weight:600}
 .need .nr .m{font-size:12px;color:var(--mut);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:26px 0 10px}
-.sec .lbl{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.sec .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .sec .hint,.sec a{font-size:12px;color:var(--dim)}
 .sec a.btn{color:inherit}
 .recent{border:1px solid var(--line);border-radius:12px;background:var(--ink2);overflow:hidden}
@@ -59,7 +59,7 @@
   <h1>What do you need done?</h1>
   <p class="sub">Ask in plain words. Anything that changes something waits for your approval.</p>
   <form class="ask" id="ask" method="post" action="{{ url_for('chat_start') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token }}">
-    <textarea name="input" id="askmsg" placeholder="Summarize the contract I attach, or: what changed in the EU AI Act this month?" autofocus></textarea>
+    <textarea aria-label="What do you need done" name="input" id="askmsg" placeholder="Summarize the contract I attach, or: what changed in the EU AI Act this month?" autofocus></textarea>
     <div class="bar">
       <label class="attach" title="PDF, Word, Excel, PowerPoint, images, text and CSV. Up to 5 files, 10 MB each."><input type="file" name="files" id="askfiles" multiple accept="{{ file_accept }}"><span id="asklab">Attach files</span></label>
       <span class="hint" id="askhint">Enter to send &middot; Shift+Enter for a new line</span>
@@ -80,13 +80,13 @@
   <div class="nh">Needs you</div>
   {% for q in open_requests %}
   <div class="nr"><span class="aico">{{ agent_icon(q.agent.icon, seed=q.agent.id)|safe }}</span>
-    <div style="min-width:0"><div class="t">{{ 'Your quick chat' if q.agent.scratch else q.agent.name }} needs {{ q.matches[0].name.split(' (')[0] if q.matches else q.keywords }} connected</div><div class="m">{{ q.need }}</div></div>
+    <div class="u-minw0"><div class="t">{{ 'Your quick chat' if q.agent.scratch else q.agent.name }} needs {{ q.matches[0].name.split(' (')[0] if q.matches else q.keywords }} connected</div><div class="m">{{ q.need }}</div></div>
     <span style="display:flex;gap:6px"><a class="btn brass sm" href="{{ url_for('run_view', rid=q.run_id) }}">Connect in the chat &rarr;</a>
-    <form method="post" action="{{ url_for('decline_request') }}" style="margin:0" onsubmit="return confirm('Decline this request? The agent will be told and will continue with the tools it already has.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('home') }}"><button class="btn ghost sm" style="color:var(--high)">Decline</button></form></span></div>
+    <form class="u-m0" method="post" action="{{ url_for('decline_request') }}" onsubmit="return confirm('Decline this request? The agent will be told and will continue with the tools it already has.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('home') }}"><button class="btn ghost sm u-high">Decline</button></form></span></div>
   {% endfor %}
   {% for ap in pending %}
   <div class="nr"><span class="aico">{{ agent_icon(ap.agent_icon, seed=ap.agent_id)|safe }}</span>
-    <div style="min-width:0"><div class="t">{{ ap.agent_name or 'Agent' }} wants to run {{ ap.skill.split('__')[-1].replace('_',' ') }} <span class="stamp {{ ap.risk }}">{{ ap.risk }}</span>{% if ap.lead_name %} <span class="pill">via {{ ap.lead_name }}</span>{% endif %}{% if amount_warning(ap.arguments.input, ap.run_id) %} <span class="stamp MED">check the amount</span>{% endif %}</div><div class="m">{{ arg_summary(ap.arguments.input) }}{% if ap.run_input %} &middot; in &ldquo;{{ ap.run_input[:70] }}{{ '…' if ap.run_input|length>70 }}&rdquo;{% endif %}</div></div>
+    <div class="u-minw0"><div class="t">{{ ap.agent_name or 'Agent' }} wants to run {{ ap.skill.split('__')[-1].replace('_',' ') }} <span class="stamp {{ ap.risk }}">{{ ap.risk }}</span>{% if ap.lead_name %} <span class="pill">via {{ ap.lead_name }}</span>{% endif %}{% if amount_warning(ap.arguments.input, ap.run_id) %} <span class="stamp MED">check the amount</span>{% endif %}</div><div class="m">{{ arg_summary(ap.arguments.input) }}{% if ap.run_input %} &middot; in &ldquo;{{ ap.run_input[:70] }}{{ '…' if ap.run_input|length>70 }}&rdquo;{% endif %}</div></div>
     <a class="btn brass sm" href="{{ url_for('run_view', rid=(ap.lead_run or ap.run_id)) }}">Review &rarr;</a></div>
   {% endfor %}
 </div>

@@ -61,13 +61,13 @@
 .stats>div{padding:12px 16px;border-left:1px solid var(--line)}
 .stats>div:first-child{border-left:none}
 .stats .v{font-family:var(--disp);font-size:20px;font-weight:var(--dweight);line-height:1.2}
-.stats .l{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.stats .l{font-size:11px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin-top:2px}
 .stats .v.warn{color:var(--med)}
 .stats .v .ok{color:var(--low)}.stats .v .no{color:var(--high)}.stats .v .sl{color:var(--dim);font-weight:400}
 .agrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
 @media(max-width:1050px){.agrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats>div:nth-child(3){border-left:none}.stats>div:nth-child(n+3){border-top:1px solid var(--line)}.ameta{margin-left:0}}
 .blk-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px}
-.blk-h .lbl{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.blk-h .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .blk-h .hint{font-size:12px;color:var(--dim)}
 .blk-h a.hint{color:var(--brass);text-decoration:none}
 .convs{border:1px solid var(--line);border-radius:12px;background:var(--ink2);overflow:hidden}
@@ -87,7 +87,7 @@
 .convs .tog{display:block;width:100%;padding:9px 16px;border:none;border-top:1px solid var(--line);background:var(--ink);color:var(--brass);font-size:12.5px;text-align:left;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:16px}
 .pane{border:1px solid var(--line);border-radius:12px;background:var(--ink2);padding:14px 16px}
-.pane .ph{display:flex;align-items:baseline;justify-content:space-between;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+.pane .ph{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
 .pane .ph a{letter-spacing:0;text-transform:none;font-weight:500;font-size:12px;color:var(--brass);text-decoration:none}
 .instr{font-size:13px;color:var(--mut);line-height:1.6;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
 .instr.open{display:block}
@@ -106,7 +106,7 @@
 .rl{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--mut)}
 .rl .r{display:flex;gap:8px;align-items:baseline}
 .rl .r .edot{margin-top:5px}
-.rl .r .all{font-size:10.5px;color:var(--dim);margin-left:auto;white-space:nowrap}
+.rl .r .all{font-size:11px;color:var(--dim);margin-left:auto;white-space:nowrap}
 .none{color:var(--dim);font-size:12.5px}
 </style>
 
@@ -116,7 +116,7 @@
     {% if readonly %}<span class="ro" title="Admins can see every agent but cannot run, edit, or approve for it">&#128065; Admin view, read-only</span>
     {% else %}
     <a class="btn ghost sm" href="{{ url_for('edit_agent', aid=agent.id) }}">Edit</a>
-    <form method="post" action="{{ url_for('delete_agent', aid=agent.id) }}" onsubmit="return confirm('Delete {{ agent.name|e }}? Its conversations, pending approvals, and eval suites are removed. The audit trail of what it did is kept.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn ghost sm" style="color:var(--high)">Delete</button></form>
+    <form method="post" action="{{ url_for('delete_agent', aid=agent.id) }}" onsubmit="return confirm('Delete {{ agent.name|e }}? Its conversations, pending approvals, and eval suites are removed. The audit trail of what it did is kept.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn ghost sm u-high">Delete</button></form>
     {% endif %}
   </div>
 </div>
@@ -143,7 +143,7 @@
   <form method="post" action="{{ url_for('run') }}" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token }}">
     <input type="hidden" name="agent_id" value="{{ agent.id }}">
     {% if task %}<div style="font-size:12.5px;color:var(--low);margin-bottom:8px">Kept from your quick chat. The task you gave it is below, ready to run again or change.</div>{% endif %}
-    <textarea name="input" id="runmsg" placeholder="Ask the agent to do something…" required autofocus>{{ task }}</textarea>
+    <textarea aria-label="Ask the agent" name="input" id="runmsg" placeholder="Ask the agent to do something…" required autofocus>{{ task }}</textarea>
     <div id="estline" style="color:var(--dim);font-size:11.5px;margin-top:8px"></div>
     <div class="go">
       <button class="btn brass" type="submit" style="white-space:nowrap">Run agent &rarr;</button>
@@ -159,8 +159,8 @@
         const tok=BASE+Math.ceil((inp.value.length||0)/4);
         const c=tok/1e6*RATE;
         el.innerHTML = LIVE
-          ? 'Estimated first step: <b style="color:var(--txt)">~$'+c.toFixed(4)+'</b> input ('+tok.toLocaleString()+' tokens). Total depends on the work; you\u2019ll see the running cost live.'
-          : 'Sandbox is free. Live, the first step would be <b style="color:var(--txt)">~$'+c.toFixed(4)+'</b> input ('+tok.toLocaleString()+' tokens).';
+          ? 'Estimated first step: <b class="u-txt">~$'+c.toFixed(4)+'</b> input ('+tok.toLocaleString()+' tokens). Total depends on the work; you\u2019ll see the running cost live.'
+          : 'Sandbox is free. Live, the first step would be <b class="u-txt">~$'+c.toFixed(4)+'</b> input ('+tok.toLocaleString()+' tokens).';
       }
       inp.addEventListener('input', est); est();
     })();
@@ -185,14 +185,14 @@
 <div class="pane none">No conversations yet.{% if not readonly %} Start one above.{% endif %}</div>
 {% endif %}
 {% if team and team.members %}
-<div class="blk-h" style="margin-top:26px"><span class="lbl">The team</span><span style="font-size:12px;color:var(--dim)">{{ team.members|length }} member{{ '' if team.members|length==1 else 's' }}</span></div>
+<div class="blk-h" style="margin-top:26px"><span class="lbl">The team</span><span class="u-fs12 u-dim">{{ team.members|length }} member{{ '' if team.members|length==1 else 's' }}</span></div>
 <div class="card">
   <div style="color:var(--mut);font-size:13px;margin-bottom:12px">This agent leads a team. It hands tasks to members with one tool, <span style="font-family:var(--mono)">delegate</span> <span class="stamp {{ team.delegate_risk }}">{{ team.delegate_risk }}</span>{{ ', held for approval on every hand-off' if team.delegate_gate=='approval' else ', logged on every hand-off' }}. Each member works under its own grants; the lead never gets a member&rsquo;s tools, and a member&rsquo;s approval pauses the whole team.</div>
   <div class="roster">
     {% for m in team.members %}
     <a class="member" href="{{ url_for('agent', aid=m.agent.id) }}">
       <span class="aico">{{ agent_icon(m.agent.icon, seed=m.agent.id)|safe }}</span>
-      <span style="min-width:0">
+      <span class="u-minw0">
         <div class="mn">{{ m.agent.name }}</div>
         <div class="mm"><b class="a">{{ m.freely }}</b> run freely &middot; <b class="g">{{ m.asks }}</b> ask first{% if m.ask_names %} ({{ m.ask_names|join(', ') }}){% endif %}{% if m.budget %} &middot; ${{ '%.2f'|format(m.budget) }}/run{% endif %}</div>
       </span>
@@ -236,12 +236,12 @@
     {% if not readonly %}
     <details class="wh" {{ 'open' if schedule_error }}><summary>&#9656; Run on a schedule</summary>
       <form method="post" action="{{ url_for('add_schedule', aid=agent.id) }}" class="schform"><input type="hidden" name="csrf" value="{{ csrf_token }}">
-        <textarea name="task" placeholder="What it should do each time, as you would ask it" required maxlength="1500"></textarea>
+        <textarea aria-label="Task" name="task" placeholder="What it should do each time, as you would ask it" required maxlength="1500"></textarea>
         <div class="srow"><label>at <input type="time" name="time" value="08:00" required></label><span class="tzl" data-tz-label></span></div>
         <div class="srow days">{% for d in day_names %}<label><input type="checkbox" name="days" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 < 5 }}>{{ d }}</label>{% endfor %}</div>
         <input type="hidden" name="tz" value="UTC" data-tz>
         <button class="btn brass sm" type="submit">Add schedule</button>
-        <div class="none" style="margin-top:6px">Each run is a normal conversation: the same tools, policies, approvals and budget as one you start. Anything that asks first waits in Approvals.</div>
+        <div class="none u-mt6">Each run is a normal conversation: the same tools, policies, approvals and budget as one you start. Anything that asks first waits in Approvals.</div>
       </form>
       <script>(function(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';document.querySelectorAll('[data-tz]').forEach(e=>e.value=z);document.querySelectorAll('[data-tz-label]').forEach(e=>e.textContent=z);}catch(e){}})();</script>
     </details>
@@ -249,19 +249,19 @@
   </div>
 
   <div class="pane">
-    <div class="ph">Tools <span style="letter-spacing:0;text-transform:none;font-weight:500;color:var(--dim)"><span style="color:var(--low)">{{ counts.freely }}</span> on its own &middot; <span style="color:var(--high)">{{ counts.asks }}</span> ask first</span></div>
+    <div class="ph">Tools <span style="letter-spacing:0;text-transform:none;font-weight:500;color:var(--dim)"><span style="color:var(--low)">{{ counts.freely }}</span> on its own &middot; <span class="u-high">{{ counts.asks }}</span> ask first</span></div>
     {% if freely or asks %}
     <div class="tl">
-      {% for t in asks %}<div class="tr" title="{{ t.description }}"><span class="edot g"></span><span style="min-width:0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl ask">asks first</span></div>{% endfor %}
-      {% for t in freely %}<div class="tr" title="{{ t.description }}"><span class="edot a"></span><span style="min-width:0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl">on its own</span></div>{% endfor %}
+      {% for t in asks %}<div class="tr" title="{{ t.description }}"><span class="edot g"></span><span class="u-minw0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl ask">asks first</span></div>{% endfor %}
+      {% for t in freely %}<div class="tr" title="{{ t.description }}"><span class="edot a"></span><span class="u-minw0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl">on its own</span></div>{% endfor %}
     </div>
     {% else %}<div class="none">No tools granted. It can only talk.</div>{% endif %}
     {% if withheld %}
     <details class="wh"><summary>&#9656; {{ withheld|length }} more on the same server{{ 's' if (withheld|map(attribute='server_name')|unique|list|length)>1 }}, not granted</summary>
-      <div class="tl" style="margin-top:6px">{% for t in withheld %}<div class="tr" title="{{ t.description }}"><span class="edot o"></span><span style="min-width:0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl">not granted</span></div>{% endfor %}</div>
+      <div class="tl u-mt6">{% for t in withheld %}<div class="tr" title="{{ t.description }}"><span class="edot o"></span><span class="u-minw0"><div class="tn">{{ t.tool }}</div><div class="ts">{{ t.server_name }}</div></span><span class="gl">not granted</span></div>{% endfor %}</div>
     </details>
     {% endif %}
-    {% if missing %}<div class="none" style="margin-top:10px">{{ missing|length }} granted tool{{ '' if missing|length==1 else 's' }} from a server that is not connected right now.{% if not readonly %} <a href="{{ url_for('connections') }}" style="color:var(--brass)">Reconnect</a>{% endif %}</div>{% endif %}
+    {% if missing %}<div class="none u-mt10">{{ missing|length }} granted tool{{ '' if missing|length==1 else 's' }} from a server that is not connected right now.{% if not readonly %} <a class="u-brass" href="{{ url_for('connections') }}">Reconnect</a>{% endif %}</div>{% endif %}
   </div>
 
   <div class="pane">

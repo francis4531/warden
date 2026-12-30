@@ -23,12 +23,12 @@
 <div class="page-h" style="text-align:center;max-width:760px;margin-left:auto;margin-right:auto">
   <div class="eyebrow">New agent</div>
   <h1>What should it do for you?</h1>
-  <p class="sub" style="margin-left:auto;margin-right:auto">One sentence is enough. Warden drafts the agent, shows you what it will do on its own and what it will ask you about first, and you start talking to it.</p>
+  <p class="sub" style="margin-left:auto;margin-right:auto">One sentence is enough. Warden drafts the agent and shows what it will do on its own and what it will ask first.</p>
 </div>
 
 <div class="ask">
   <div class="big">
-    <textarea id="sentence" placeholder="Handle refund requests from customers who were charged twice" autofocus></textarea>
+    <textarea aria-label="Handle refund requests from customers who were charged twic" id="sentence" placeholder="Handle refund requests from customers who were charged twice" autofocus></textarea>
     <button type="button" class="btn brass go" id="go">Draft it &rarr;</button>
   </div>
   <div class="eg" id="eg">
@@ -45,7 +45,7 @@
 <form method="post" action="{{ url_for('create_agent_simple') }}" class="jcard" id="jcard"><input type="hidden" name="csrf" value="{{ csrf_token }}">
   <input type="hidden" name="instructions" id="f-instr">
   <div id="f-skills"></div>
-  <div class="jh"><span class="aico" id="j-ico"></span><div style="flex:1;min-width:0"><input class="nm" name="name" id="j-name" required autocomplete="off"><textarea class="sum" id="j-sum" rows="1" placeholder="What it does, in a sentence"></textarea></div></div>
+  <div class="jh"><span class="aico" id="j-ico"></span><div style="flex:1;min-width:0"><input aria-label="Name" class="nm" name="name" id="j-name" required autocomplete="off"><textarea aria-label="What it does, in a sentenc" class="sum" id="j-sum" rows="1" placeholder="What it does, in a sentence"></textarea></div></div>
   <div class="jl">
     <div class="jrow"><div class="k a">On its own</div><div class="v" id="j-own"></div></div>
     <div class="jrow"><div class="k g">Asks you first</div><div class="v" id="j-ask"></div></div>
@@ -55,7 +55,7 @@
   <div class="jnote" id="j-note" style="display:none"></div>
   <div class="jact">
     <button class="btn brass" type="submit">Create and start</button>
-    <div class="first"><input type="text" name="first" id="j-first" placeholder="First task (optional): what should it do first?" autocomplete="off"></div>
+    <div class="first"><input aria-label="First message" type="text" name="first" id="j-first" placeholder="First task (optional): what should it do first?" autocomplete="off"></div>
     <button type="button" class="q" id="may-toggle">Change what it may do</button>
     <a class="q" id="j-adv" href="{{ url_for('new_agent_advanced') }}">Open in advanced setup</a>
   </div>
@@ -85,12 +85,12 @@ function render(d){
   $('j-name').value=d.name; $('j-sum').value=d.summary; $('f-instr').value=d.instructions;
   $('j-ico').innerHTML='<svg viewBox="0 0 40 40" width="44" height="44"><circle cx="20" cy="20" r="17" fill="var(--brass)" opacity=".85"/><circle cx="14" cy="15" r="4" fill="#fff" opacity=".7"/></svg>';
   const own=d.tools.filter(t=>t.gate!=='approval'), ask=d.tools.filter(t=>t.gate==='approval');
-  $('j-own').innerHTML = own.length ? own.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') : '<span style="color:var(--dim)">nothing yet; it can still talk and ask for sources</span>';
-  $('j-ask').innerHTML = ask.length ? ask.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') : '<span style="color:var(--dim)">nothing: it only reads</span>';
+  $('j-own').innerHTML = own.length ? own.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') : '<span class="u-dim">nothing yet; it can still talk and ask for sources</span>';
+  $('j-ask').innerHTML = ask.length ? ask.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') : '<span class="u-dim">nothing: it only reads</span>';
   const have=[...new Set(d.tools.map(t=>t.server))];
   let needs = have.map(h=>`<span class="ok">✓ ${esc(h)}</span>`).join('');
   needs += d.needs.map(n=>`<span>${esc(n.name)} <a class="btn brass sm" href="${n.url}" style="margin-left:6px">${n.personal?'Sign in':'Connect'} &rarr;</a></span>`).join('');
-  $('j-needs').innerHTML = needs || '<span style="color:var(--dim)">nothing</span>';
+  $('j-needs').innerHTML = needs || '<span class="u-dim">nothing</span>';
   $('f-skills').innerHTML = d.tools.map(t=>`<input type="hidden" name="skills" value="${esc(t.key)}">`).join('');
   const writes=d.tools.filter(t=>t.risk!=='LOW');
   $('may-rows').innerHTML = writes.map(t=>{
@@ -99,7 +99,7 @@ function render(d){
       <div class="seg">${high?'':`<label><input type="radio" name="stance__${esc(t.key)}" value="own" checked>on its own</label>`}
       <label><input type="radio" name="stance__${esc(t.key)}" value="ask" ${high?'checked':''}>ask me first</label>
       <label class="never"><input type="radio" name="stance__${esc(t.key)}" value="never">never</label></div></div>`;
-  }).join('') || '<div class="mrow"><div class="mn" style="color:var(--dim)">It only reads. Nothing to decide.</div></div>';
+  }).join('') || '<div class="mrow"><div class="mn u-dim">It only reads. Nothing to decide.</div></div>';
   $('may-toggle').style.display = writes.length ? 'inline' : 'none';
   $('j-note').style.display = d.sandbox ? 'block' : 'none';
   $('j-note').textContent = d.sandbox ? 'Sandbox: this draft came from a built-in planner, not the model. Set ANTHROPIC_API_KEY for real drafts.' : '';
@@ -113,9 +113,9 @@ $('may-rows').addEventListener('change',e=>{
   const key=e.target.name.replace('stance__',''); const t=DRAFT.tools.find(x=>x.key===key); if(!t) return;
   t.gate = e.target.value==='ask' ? 'approval' : (e.target.value==='own' ? 'auto' : 'never');
   const own=DRAFT.tools.filter(t=>t.gate==='auto'||(t.gate!=='approval'&&t.gate!=='never')), ask=DRAFT.tools.filter(t=>t.gate==='approval'), never=DRAFT.tools.filter(t=>t.gate==='never');
-  $('j-own').innerHTML = own.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') || '<span style="color:var(--dim)">nothing</span>';
+  $('j-own').innerHTML = own.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('') || '<span class="u-dim">nothing</span>';
   $('j-ask').innerHTML = ask.map(t=>`<span class="t">${esc(nice(t.tool))} <small>· ${esc(t.server)}</small></span>`).join('')
-    + never.map(t=>`<span class="t" style="color:var(--dim);text-decoration:line-through">${esc(nice(t.tool))}</span>`).join('') || '<span style="color:var(--dim)">nothing</span>';
+    + never.map(t=>`<span class="t" style="color:var(--dim);text-decoration:line-through">${esc(nice(t.tool))}</span>`).join('') || '<span class="u-dim">nothing</span>';
 });
 </script>
 {% endblock %}

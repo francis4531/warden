@@ -5,16 +5,16 @@
 <div class="page-h">
   <div class="eyebrow">Approvals</div>
   <h1>Actions on hold for a human.</h1>
-  <p class="sub">{% if admin_view %}Everything waiting on a human across the studio, read-only. Connections and high-risk actions are decided by the agent's owner; the console connects nothing on anyone's behalf.{% else %}Everything an agent is waiting on a human for. High-risk actions pause here before they run; connection requests wait here for you to connect with your own account. Every decision lands in the audit log.{% endif %}</p>
+  <p class="sub">{% if admin_view %}Everything waiting on a human across the studio. Owners decide; the console only reads.{% else %}Actions and connection requests waiting for you. Every decision is on the record.{% endif %}</p>
 </div>
 
 {% if requests %}
-<div class="section-h"><span class="lbl">Connection requests</span><span style="font-size:12px;color:var(--dim)">{{ requests|length }} waiting</span></div>
+<div class="section-h"><span class="lbl">Connection requests</span><span class="u-fs12 u-dim">{{ requests|length }} waiting</span></div>
 {% for q in requests %}
 <div class="gate" style="border-color:var(--brass);background:color-mix(in srgb,var(--brass) 7%,var(--ink2))">
-  <div class="g-eye" style="color:var(--brass)"><span>&#9673; needs a connection</span></div>
+  <div class="g-eye u-brass"><span>&#9673; needs a connection</span></div>
   <div class="g-title" style="display:flex;align-items:center;gap:10px"><span class="aico" style="width:26px;height:26px">{{ agent_icon(q.agent.icon, seed=q.agent.id)|safe }}</span>{{ q.agent.name }} needs: {{ q.need }}</div>
-  <div style="color:var(--mut);font-size:13px">
+  <div class="u-mut u-fs13">
     Connect it with your own account and its tools are granted to {{ q.agent.name }}; the conversation resumes on its own.
   </div>
   <div class="args" style="display:flex;flex-direction:column;gap:8px">
@@ -26,22 +26,22 @@
       {% elif m.personal %}
       <form method="post" action="{{ url_for('oauth_start') }}" style="margin-left:auto;margin-bottom:0"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ m.id }}"><input type="hidden" name="scope" value="read"><input type="hidden" name="grant_to" value="{{ q.agent.id }}"><input type="hidden" name="resume" value="{{ q.run_id }}"><button class="btn brass sm">Connect your {{ m.name.split(' (')[0] }} &rarr;</button></form>
       {% else %}
-      <a class="btn brass sm" style="margin-left:auto" href="{{ m.url }}">Connect &amp; grant &rarr;</a>
+      <a class="btn brass sm u-mlauto" href="{{ m.url }}">Connect &amp; grant &rarr;</a>
       {% endif %}
     </div>
     {% else %}
-    <div style="color:var(--mut);font-size:13px">No catalog match for &ldquo;{{ q.keywords }}&rdquo;.{% if is_admin %} <a href="{{ url_for('catalog', discover=q.keywords) }}" style="color:var(--brass)">Search the MCP Registry &rarr;</a>{% else %} Ask your admin to add it to the catalog.{% endif %}</div>
+    <div class="u-mut u-fs13">No catalog match for &ldquo;{{ q.keywords }}&rdquo;.{% if is_admin %} <a class="u-brass" href="{{ url_for('catalog', discover=q.keywords) }}">Search the MCP Registry &rarr;</a>{% else %} Ask your admin to add it to the catalog.{% endif %}</div>
     {% endfor %}
   </div>
   <div class="g-actions"><a class="btn ghost" href="{{ url_for('run_view', rid=q.run_id) }}">Open conversation</a>
-    <form method="post" action="{{ url_for('decline_request') }}" style="margin:0" onsubmit="return confirm('Decline this request? The agent will be told and will continue with the tools it already has.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('approvals') }}"><button class="btn deny">Decline</button></form></div>
+    <form class="u-m0" method="post" action="{{ url_for('decline_request') }}" onsubmit="return confirm('Decline this request? The agent will be told and will continue with the tools it already has.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('approvals') }}"><button class="btn deny">Decline</button></form></div>
 </div>
 {% endfor %}
 {% endif %}
 
 {% if waiting %}
-<div class="section-h"><span class="lbl">Waiting on users</span><span style="font-size:12px;color:var(--dim)">{{ waiting|length }} source{{ '' if waiting|length==1 else 's' }} their owners have to connect &middot; you can decline one, never connect it</span></div>
-<div class="list" style="margin-bottom:22px">
+<div class="section-h"><span class="lbl">Waiting on users</span><span class="u-fs12 u-dim">{{ waiting|length }} source{{ '' if waiting|length==1 else 's' }} their owners have to connect &middot; you can decline one, never connect it</span></div>
+<div class="list u-mb22">
   {% for q in waiting %}
   <div class="row">
     <span class="aico" style="width:26px;height:26px;margin-right:12px">{{ agent_icon(q.agent.icon, seed=q.agent.id)|safe }}</span>
@@ -50,18 +50,18 @@
       <div class="r-meta">needs {{ q.matches[0].name.split(' (')[0] if q.matches else q.keywords }} &middot; {{ q.need[:110] }}</div>
     </div>
     <span class="pill awaiting_approval">owner connects</span>
-    <form method="post" action="{{ url_for('decline_request') }}" style="margin:0" onsubmit="return confirm('Decline this request on the owner\'s behalf? The agent is told and continues with what it has; the owner sees who declined.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('approvals') }}"><button class="btn ghost sm" style="color:var(--high)">Decline</button></form>
+    <form class="u-m0" method="post" action="{{ url_for('decline_request') }}" onsubmit="return confirm('Decline this request on the owner\'s behalf? The agent is told and continues with what it has; the owner sees who declined.');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="run_id" value="{{ q.run_id }}"><input type="hidden" name="need" value="{{ q.need }}"><input type="hidden" name="back" value="{{ url_for('approvals') }}"><button class="btn ghost sm u-high">Decline</button></form>
   </div>
   {% endfor %}
 </div>
 {% endif %}
 
 {% if others %}
-<div class="section-h"><span class="lbl">Actions waiting on their owners</span><span style="font-size:12px;color:var(--dim)">{{ others|length }} high-risk action{{ '' if others|length==1 else 's' }} paused across the studio &middot; only the owner decides</span></div>
-<div class="list" style="margin-bottom:22px">
+<div class="section-h"><span class="lbl">Actions waiting on their owners</span><span class="u-fs12 u-dim">{{ others|length }} high-risk action{{ '' if others|length==1 else 's' }} paused across the studio &middot; only the owner decides</span></div>
+<div class="list u-mb22">
   {% for ap in others %}
   <a class="row" href="{{ url_for('run_view', rid=(ap.lead_run or ap.run_id)) }}">
-    <div class="r-main" style="flex:1">
+    <div class="r-main u-flex1">
       <div class="r-title">{{ ap.agent_name or 'Agent' }} wants to run <span style="font-family:var(--mono)">{{ ap.skill.split('__')[-1] }}</span> <span class="stamp {{ ap.risk }}">{{ ap.risk }}</span></div>
       <div class="r-meta">{{ arg_summary(ap.arguments.input) }} &middot; since {{ ap.created_at[:16].replace('T',' ') }}</div>
     </div>
@@ -77,9 +77,9 @@
 <div class="gate">
   <div class="g-eye"><span>&#9209; approval required</span><span class="stamp {{ ap.risk }}">{{ ap.risk }} risk</span></div>
   <div class="g-title">{{ ap.agent_name or 'Agent' }} wants to run <span style="font-family:var(--mono)">{{ ap.skill.split('__')[-1] }}</span></div>
-  {% if ap.lead_name %}<div style="color:var(--mut);font-size:12.5px">Team member working on a task delegated by <b style="color:var(--txt)">{{ ap.lead_name }}</b>. The whole team is paused until you decide.</div>{% endif %}
+  {% if ap.lead_name %}<div style="color:var(--mut);font-size:12.5px">Team member working on a task delegated by <b class="u-txt">{{ ap.lead_name }}</b>. The whole team is paused until you decide.</div>{% endif %}
   {% set parts = fmt_args(ap.arguments.input, asked_for(ap.run_id)) %}
-  {% if ap.arguments.policy %}<div class="argprose" style="margin-top:8px"><span class="k">held by policy</span><span class="v">{{ ap.arguments.policy }}</span></div>{% endif %}
+  {% if ap.arguments.policy %}<div class="argprose u-mt8"><span class="k">held by policy</span><span class="v">{{ ap.arguments.policy }}</span></div>{% endif %}
   <div class="args">
     {% for p in parts %}
       {% if p.type=='code' %}
