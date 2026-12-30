@@ -23,7 +23,7 @@ import icons
 import evals
 import oauth
 
-WARDEN_VERSION = "0.37.0"
+WARDEN_VERSION = "0.38.0"
 
 def _build_info():
     """Increment a build number on each new deploy. Identity comes from RENDER_GIT_COMMIT
