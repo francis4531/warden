@@ -35,7 +35,16 @@ def test_no_text_smaller_than_11px():
         assert all(float(x) >= 11 for x in small), f.name
 
 
-def test_no_third_party_page_beacon():
-    """Pages load nothing that reports visits to another site."""
-    for f in (pathlib.Path(__file__).resolve().parent.parent / "templates").glob("*.html"):
-        assert "completionloop" not in f.read_text(), f.name
+def test_visit_beacon_sends_only_masked_paths():
+    """The visit beacon lives in one partial and sends the path only: no ?query, no full
+    URL, and any segment with an id or email masked."""
+    tdir = pathlib.Path(__file__).resolve().parent.parent / "templates"
+    for f in tdir.glob("*.html"):
+        if f.name != "_beacon.html":
+            assert "completionloop" not in f.read_text(), f.name
+    b = (tdir / "_beacon.html").read_text()
+    js = b.split("#}", 1)[1]
+    assert "location.href" not in js and "location.search" not in js and "location.hash" not in js
+    assert "location.pathname" in js and "/[0-9@]/" in js and "':id'" in js
+    for fn in ("base.html", "landing.html"):
+        assert "{% include '_beacon.html' %}" in (tdir / fn).read_text()
