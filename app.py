@@ -16,6 +16,7 @@ import catalog as cat
 import telemetry
 import policy
 import registry
+import activity
 import attachments
 import re
 import icons
@@ -609,6 +610,11 @@ def home():
                                days=store.runs_per_day(14))
     everything = _agent_rows(_scope(), include_scratch=True)       # quick chats count toward the totals
     rows = [r for r in everything if not r.get("scratch")]          # but are not listed as agents
+    sched = {}
+    for sc in store.list_schedules(owner=_scope()) if _scope() else store.list_schedules():
+        if sc.get("enabled") and sc["agent_id"] not in sched:
+            sched[sc["agent_id"]] = scheduler.describe(sc).split(" (")[0]
+    rows = [{**r, "schedule": sched.get(r["id"], "")} for r in rows]
     return render_template("dashboard.html", agents=rows, days=store.runs_per_day(14, _scope()),
                            pending=_with_team_context(store.pending_approvals(_scope())), servers=[s for s in servers if _visible(s)],
                            tool_count=len(connected_tools()), personal=personal, google_on=_google_connectors_on(), google_verified=_google_verified(),
@@ -1708,7 +1714,24 @@ def errors():
 def audit():
     # admins see the whole studio's trail (their oversight view is read-only everywhere else too)
     events = store.audit_all(300) if (not _scope() or admin_view()) else store.audit_for_owner(_scope(), 300)
-    return render_template("audit.html", events=events, integrity=store.verify_audit())
+    raw, tech = request.args.get("view") == "raw", request.args.get("tech") == "1"
+    rows = []
+    if not raw:                       # the plain view: one sentence per entry, grouped by day
+        names = {a["id"]: ("Quick chat" if a.get("scratch") else a["name"])
+                 for a in store.list_agents(None if admin_view() else _scope(), include_scratch=True)}
+        now = datetime.datetime.now(datetime.timezone.utc)
+        today, yday = now.strftime("%Y-%m-%d"), (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+        hidden = 0
+        for e in events:
+            line = activity.describe(e, names)
+            if line["tech"] and not tech:
+                hidden += 1
+                continue
+            rows.append({**line, "ts": e["ts"], "day": activity.day_label(e["ts"], today, yday),
+                         "run_id": e.get("run_id"), "risk": e.get("risk")})
+        return render_template("audit.html", rows=rows, hidden=hidden, tech=tech, raw=False,
+                               integrity=store.verify_audit())
+    return render_template("audit.html", events=events, raw=True, integrity=store.verify_audit())
 
 def _policy_tool_names():
     """Bare tool names an admin can write rules about: everything connected across the

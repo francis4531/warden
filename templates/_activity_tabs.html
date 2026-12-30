@@ -1,0 +1,15 @@
+{# Users reach the audit log, error log, usage and evals as tabs of one Activity page. #}
+{% if not admin_view %}
+<style>
+.acttabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 22px;overflow-x:auto}
+.acttabs a{padding:9px 14px;font-size:13.5px;font-weight:500;color:var(--mut);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.acttabs a:hover{color:var(--txt)}
+.acttabs a.on{color:var(--brass);border-bottom-color:var(--brass)}
+</style>
+<nav class="acttabs" aria-label="Activity">
+  <a href="{{ url_for('audit') }}" class="{{ 'on' if active=='audit' }}">What happened</a>
+  <a href="{{ url_for('errors') }}" class="{{ 'on' if active=='errors' }}">Errors</a>
+  <a href="{{ url_for('observability') }}" class="{{ 'on' if active=='observability' }}">Usage</a>
+  <a href="{{ url_for('evals_home') }}" class="{{ 'on' if active=='evals' }}">Evals</a>
+</nav>
+{% endif %}
