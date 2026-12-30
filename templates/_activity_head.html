@@ -1,0 +1,7 @@
+{# The header users see on every Activity tab. Pass `line` for the tab's one-line note. #}
+<div class="page-h" style="margin-bottom:14px">
+  <div class="eyebrow">Activity</div>
+  <h1>What your agents did.</h1>
+</div>
+{% include '_activity_tabs.html' %}
+{% if line %}<p class="sub" style="margin:-8px 0 18px">{{ line }}</p>{% endif %}

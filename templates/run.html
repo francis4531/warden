@@ -13,9 +13,19 @@
 @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
 .livedot{width:8px;height:8px;border-radius:50%;background:var(--brass-b);display:inline-block;animation:pulse 1s infinite}
 .msg{max-width:82%;padding:12px 16px;border-radius:13px;margin:12px 0;font-size:14px;line-height:1.6}
-.msg .who{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
-.msg.user{margin-left:auto;background:var(--ink3);border:1px solid var(--line2)}
-.msg.agent{background:var(--ink2);border:1px solid var(--line);border-left:2px solid var(--brass)}
+.msg .who{font-size:11.5px;font-weight:600;color:var(--dim);margin-bottom:5px}
+.msg.user{margin-left:auto;max-width:72%;background:var(--ink3);border:1px solid var(--line);font-size:13.5px;color:var(--mut)}
+.msg.user .who{display:none}
+.msg.agent{max-width:100%;padding:16px 20px;font-size:15px;line-height:1.65;background:var(--ink2);border:1px solid var(--line2);border-left:3px solid var(--brass)}
+.msg.agent .who{color:var(--brass)}
+.steps{margin:6px 0}
+.steps>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);padding:4px 10px;border:1px solid var(--line);border-radius:20px;background:var(--ink2)}
+.steps>summary::-webkit-details-marker{display:none}
+.steps>summary:hover{color:var(--txt);border-color:var(--line2)}
+.steps>summary .chev{font-size:9px;color:var(--dim);transition:transform .15s}
+.steps[open]>summary .chev{transform:rotate(90deg)}
+.steps>summary .bad{color:var(--high)}
+.steps .list{margin-top:6px}
 .msg.err{border-left-color:var(--high);color:var(--high)}
 .msg.budget{background:color-mix(in srgb,var(--med) 8%,var(--ink2));border:1px solid color-mix(in srgb,var(--med) 40%,var(--line));border-left:2px solid var(--med);color:var(--med);max-width:100%}
 /* markdown inside agent messages */
@@ -112,8 +122,7 @@
   <div class="eyebrow">{% if agent.scratch %}Quick chat{% else %}{{ 'Team conversation' if is_team else 'Conversation' }} &middot; {{ agent.name }}{% endif %}{% if parent %} <span style="color:var(--dim);letter-spacing:0;text-transform:none;font-weight:500">&middot; delegated by <a href="{{ url_for('run_view', rid=parent.id) }}" style="color:var(--brass)">{{ lead.name if lead else 'lead' }}</a></span>{% endif %}</div>
   <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
     <span id="statuspill" class="pill {{ run.status }}">{{ run.status.replace('_',' ') }}</span>
-    <span style="color:var(--dim);font-family:var(--mono);font-size:11.5px">{{ run.id }}</span>
-    <a style="color:var(--brass);font-size:12px;margin-left:auto" href="{{ url_for('run_trace', rid=run.id) }}">View trace &rarr;</a>
+    <a style="color:var(--brass);font-size:12px;margin-left:auto" href="{{ url_for('run_trace', rid=run.id) }}" title="Every step of {{ run.id }}, with timings">View trace &rarr;</a>
     {% if agent.scratch %}<a style="color:var(--dim);font-size:12px" href="{{ url_for('home') }}">&larr; Home</a>
     {% else %}<a style="color:var(--dim);font-size:12px" href="{{ url_for('agent', aid=agent.id) }}">&larr; {{ agent.name }}</a>{% endif %}
   </div>
@@ -202,7 +211,7 @@ function md(src){
   return out.join('');
 }
 
-let DELEG={}, REQS=[], ADMIN=false, ADMINS=[];
+let DELEG={}, REQS=[], ADMIN=false, ADMINS=[]; const STEPS_OPEN={};
 const READONLY = {{ 'true' if readonly else 'false' }};
 const QUICK = {{ 'true' if agent.scratch else 'false' }};
 function renderReq(e){
@@ -258,8 +267,16 @@ function renderDeleg(d){
   </div>`;
 }
 function renderChat(events){
-  let html='', chips='';
-  const flush=()=>{ if(chips){ html+=`<div>${chips}</div>`; chips=''; } };
+  let html='', chips='', grp=0;
+  const flush=()=>{
+    if(!chips) return;
+    const n=(chips.match(/class="chip/g)||[]).length, bad=/data-bad="1"/.test(chips);
+    const names=[...chips.matchAll(/data-tool="([^"]*)"/g)].map(m=>m[1]).filter((v,i,a)=>v&&a.indexOf(v)===i);
+    const i=grp++, open=(i in STEPS_OPEN)?STEPS_OPEN[i]:bad;
+    const label=names.length?('Used '+names.slice(0,3).join(', ')+(names.length>3?' and '+(names.length-3)+' more':'')):(n+' step'+(n===1?'':'s'));
+    html+=`<details class="steps" data-i="${i}" ${open?'open':''} ontoggle="STEPS_OPEN[this.dataset.i]=this.open"><summary><span class="chev">&#9654;</span>${esc(label)}${bad?' <span class="bad">&middot; something failed</span>':''}</summary><div class="list">${chips}</div></details>`;
+    chips='';
+  };
   const shown=new Set();
   for(const e of events){
     if(e.kind==='connection_request'){
@@ -289,11 +306,11 @@ function renderChat(events){
       flush(); html+=`<div class="msg budget"><div class="who">&#9209; ${e.scope==='team'?'team budget reached':'budget reached'}</div>${esc(e.text)}</div>`;
     } else if(e.kind==='tool_result' || e.kind==='tool_result_gated'){
       const bad = e.outcome==='error';
-      chips+=`<span class="chip" ${bad?'style="border-color:color-mix(in srgb,var(--high) 45%,var(--line));white-space:normal;max-width:100%"':''}>${bad?'<span style="color:var(--high)">failed</span>':'used'} <b style="color:var(--txt)">${esc(e.tool)}</b> ${stamp(e.risk)}<span class="r" ${bad?'style="color:var(--high);white-space:normal"':''}>${esc(e.text)}</span></span>`;
+      chips+=`<span class="chip" data-tool="${esc((e.tool||'').replace(/_/g,' '))}" data-bad="${bad?1:0}" ${bad?'style="border-color:color-mix(in srgb,var(--high) 45%,var(--line));white-space:normal;max-width:100%"':''}>${bad?'<span style="color:var(--high)">failed</span>':'used'} <b style="color:var(--txt)">${esc(e.tool)}</b> ${stamp(e.risk)}<span class="r" ${bad?'style="color:var(--high);white-space:normal"':''}>${esc(e.text)}</span></span>`;
     } else if(e.kind==='eval_held'){
       chips+=`<span class="chip held"><span class="h">held</span> <b style="color:var(--txt)">${esc(e.tool)}</b> ${stamp(e.risk)}<span class="r">${esc(e.text)}</span></span>`;
     } else if(e.kind==='denied'){
-      chips+=`<span class="chip">${esc(e.tool)} ${stamp(e.risk)} <span style="color:var(--high)">denied</span></span>`;
+      chips+=`<span class="chip" data-bad="1">${esc(e.tool)} ${stamp(e.risk)} <span style="color:var(--high)">denied</span></span>`;
     } else if(e.kind==='connection_declined'){
       flush(); html+=`<div class="msg user" style="border-left:2px solid var(--high)"><div class="who">warden</div>${esc(e.text)}</div>`;
     } else if(e.kind==='approval_decided'){
@@ -301,7 +318,7 @@ function renderChat(events){
     } else if(e.kind==='approval_mismatch'){
       chips+=`<span class="chip" style="border-color:color-mix(in srgb,var(--high) 45%,var(--line))">${esc(e.tool)} ${stamp(e.risk)} <span style="color:var(--high)">not run: arguments changed after approval</span></span>`;
     } else if(e.kind==='web_search' || e.kind==='web_fetch'){
-      chips+=`<span class="chip" title="${esc((e.sources||[]).join('\n'))}"><b style="color:var(--txt)">web</b> <span class="r">${esc(e.text)}</span></span>`;
+      chips+=`<span class="chip" data-tool="${e.kind==='web_search'?'web search':'web pages'}" title="${esc((e.sources||[]).join('\n'))}"><b style="color:var(--txt)">web</b> <span class="r">${esc(e.text)}</span></span>`;
     } else if(e.kind==='context_trimmed' || e.kind==='continued' || e.kind==='model_retry' || e.kind==='web_unavailable' || e.kind==='resumed' || e.kind==='scheduled'){
       chips+=`<span class="chip" style="color:var(--dim)">${esc(e.text)}</span>`;
     } else if(e.kind==='admin_view'){

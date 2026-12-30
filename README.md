@@ -152,9 +152,11 @@ category, and any conversation becomes a case with one click.
 
 An admin has two jobs, so Warden gives them two places. A switch at the top of the sidebar
 picks between the Admin console (Overview, Users, Catalog, Policies, Approvals, Audit log,
-Observability, Architecture: the studio as a whole) and My agents (Home, Build an
-agent, Connections, Approvals, Evals: exactly what every user gets, scoped to the admin's
-own agents and accounts). Permissions never depend on the switch; only what a page shows.
+Error log, Observability, Architecture: the studio as a whole) and My agents (Home,
+Connections, Build an agent, Approvals, Activity: exactly what every user gets, scoped to the
+admin's own agents and accounts). For users, Activity holds four tabs: What happened (the
+audit log in plain sentences, with technical steps and the full record a click away),
+Errors, Usage and Evals. On a phone the main pages sit in a bottom tab bar. Permissions never depend on the switch; only what a page shows.
 Users never see it.
 
 ## The admin's view
@@ -427,7 +429,7 @@ opens with a "Started by a schedule" entry.
 
 ## Error log
 
-Every failure Warden sees is kept in one place, the **Error log** (in both navs), and written
+Every failure Warden sees is kept in one place, the **Error log** (the admin's nav, and the Errors tab of a user's Activity page), and written
 to the server output as well (Render's Logs tab), each line carrying the entry's reference
 (`err-...`). That covers:
 

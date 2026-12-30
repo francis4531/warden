@@ -23,11 +23,13 @@
 .fb b.g{color:var(--low)}.fb b.r{color:var(--high)}
 </style>
 
+{% if admin_view %}
 <div class="page-h">
   <div class="eyebrow">Evals</div>
   <h1>Know whether an agent works, on your terms.</h1>
   <p class="sub">Agents are probabilistic, so Warden measures rates, not pass/fail. Annotate what goes wrong in real conversations, turn those into eval cases, score them with cheap code checks first and a judge only where judgment is needed, then change one thing and compare against the baseline. Eval runs only ever read: anything above a read is recorded as held, never executed.</p>
 </div>
+{% else %}{% with line="Check that an agent keeps doing its job right. Eval runs only read: anything that would change something is held, never run." %}{% include '_activity_head.html' %}{% endwith %}{% endif %}
 
 <div class="section-h"><span class="lbl">Suites</span></div>
 <div class="card" style="margin-bottom:12px">

@@ -22,11 +22,13 @@
 .spark .lab{font-size:9px;color:var(--dim);text-align:center;margin-top:5px}
 </style>
 
+{% if admin_view %}
 <div class="page-h">
   <div class="eyebrow">Observability</div>
   <h1>What your agents did, and what it cost.</h1>
   <p class="sub">Every metric here is aggregated from the append-only audit log, the same record of every thought, tool call, and approval decision. {% if k.mode=='sandbox' %}Cost and tokens read zero in sandbox mode; run against a live model to populate them.{% endif %}</p>
 </div>
+{% else %}{% with line="Conversations, tool calls and what they cost." ~ (" Cost reads zero in sandbox mode." if k.mode=='sandbox' else "") %}{% include '_activity_head.html' %}{% endwith %}{% endif %}
 
 <div class="kpis">
   <div class="kpi"><div class="v">{{ k.runs }}</div><div class="l">Runs</div></div>

@@ -1,18 +1,21 @@
 {% extends "base.html" %}
 {% set active='audit' %}
-{% block title %}Audit log · Warden{% endblock %}
+{% block title %}{{ 'Audit log' if admin_view else 'Activity' }} · Warden{% endblock %}
 {% block body %}
+{% if admin_view %}
 <div class="page-h">
   <div class="eyebrow">Audit log</div>
   <h1>Every step, every agent, on the record.</h1>
-  <p class="sub">One append-only trail across all runs: what each agent thought, which tools it called, what came back, and every approval decision, with the risk tier stamped on each entry.</p>
+  <p class="sub">One append-only trail across all users and agents, with the risk tier stamped on each entry.</p>
 </div>
+{% else %}{% include '_activity_head.html' %}{% endif %}
 
 {% if integrity %}
 <div class="card" style="display:flex;align-items:center;gap:12px;margin-bottom:16px;border-color:{{ 'color-mix(in srgb,var(--high) 45%,var(--line))' if not integrity.ok else 'var(--line)' }}">
   {% if integrity.ok %}
   <span style="font-size:20px;color:var(--brass-b)">&#10003;</span>
-  <div><b>Chain verified.</b> <span style="color:var(--mut)">{{ integrity.checked }} entr{{ 'y' if integrity.checked==1 else 'ies' }} hash-chained and intact{% if integrity.legacy %}, {{ integrity.legacy }} legacy (pre-chain){% endif %}. Each entry seals the one before it with a keyed hash, so any edit, deletion, or reorder is detectable.{% if integrity.head %} Chain head: <code style="font-family:var(--mono);font-size:11px">{{ integrity.head.hash[:16] }}&hellip;</code> at {{ integrity.total }} entries; copy it somewhere the app cannot write to anchor the log externally.{% endif %}</span></div>
+  {% if not raw %}<div><b>Record verified.</b> <span style="color:var(--mut)">{{ integrity.checked }} entr{{ 'y' if integrity.checked==1 else 'ies' }}, none edited or removed. <a href="{{ url_for('audit', view='raw') }}" style="color:var(--brass)">How this is checked</a></span></div>{% else %}
+  <div><b>Chain verified.</b> <span style="color:var(--mut)">{{ integrity.checked }} entr{{ 'y' if integrity.checked==1 else 'ies' }} hash-chained and intact{% if integrity.legacy %}, {{ integrity.legacy }} legacy (pre-chain){% endif %}. Each entry seals the one before it with a keyed hash, so any edit, deletion, or reorder is detectable.{% if integrity.head %} Chain head: <code style="font-family:var(--mono);font-size:11px">{{ integrity.head.hash[:16] }}&hellip;</code> at {{ integrity.total }} entries; copy it somewhere the app cannot write to anchor the log externally.{% endif %}</span></div>{% endif %}
   {% else %}
   <span style="font-size:20px;color:var(--high)">&#9888;</span>
   <div><b style="color:var(--high)">Tamper detected.</b> <span style="color:var(--mut)">{% if integrity.reason == 'head' %}The stored chain head does not match the log: entries were removed from the end after {{ (integrity.broken_ts or '')[:19].replace('T',' ') }}.{% else %}The hash chain breaks at {{ (integrity.broken_ts or '')[:19].replace('T',' ') }} ({{ integrity.broken_at }}).{% endif %} {{ integrity.checked }} of {{ integrity.total }} entries verified before the break. Entries were edited, deleted, or reordered after they were written.</span></div>
@@ -20,6 +23,39 @@
 </div>
 {% endif %}
 
+{% if not raw %}
+<style>
+.acts{border:1px solid var(--line);border-radius:12px;background:var(--ink2);overflow:hidden}
+.acts .day{padding:8px 16px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:var(--ink);border-top:1px solid var(--line)}
+.acts .day:first-child{border-top:none}
+.acts .act{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--line);font-size:13.5px}
+.acts .act .tm{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.acts .act .q{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.acts .act.ok .tx{color:var(--low)}.acts .act.warn .tx{color:var(--med)}.acts .act.bad .tx{color:var(--high)}
+.acts .act a.open{font-size:12px;color:var(--dim);white-space:nowrap}
+.acts .act a.open:hover{color:var(--brass)}
+.actfoot{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:var(--dim)}
+@media(max-width:820px){.acts .act{grid-template-columns:44px minmax(0,1fr)}.acts .act a.open{grid-column:2}}
+</style>
+<div class="acts">
+  {% set ns = namespace(day='') %}
+  {% for r in rows %}
+    {% if r.day != ns.day %}{% set ns.day = r.day %}<div class="day">{{ r.day }}</div>{% endif %}
+    <div class="act {{ r.tone }}">
+      <span class="tm">{{ r.ts[11:16] }}</span>
+      <span><span class="tx">{{ r.text }}</span>{% if r.quote %}<span class="q">&ldquo;{{ r.quote }}&rdquo;</span>{% endif %}</span>
+      {% if r.run_id %}<a class="open" href="{{ url_for('run_view', rid=r.run_id) }}">Open conversation</a>{% else %}<span></span>{% endif %}
+    </div>
+  {% else %}
+    <div class="act"><span></span><span style="color:var(--dim)">Nothing yet. When an agent works, each step shows up here.</span><span></span></div>
+  {% endfor %}
+</div>
+<div class="actfoot">
+  {% if tech %}<a href="{{ url_for('audit') }}">Hide technical steps</a>{% elif hidden %}<a href="{{ url_for('audit', tech=1) }}">Show {{ hidden }} technical step{{ '' if hidden==1 else 's' }}</a>{% endif %}
+  <a href="{{ url_for('audit', view='raw') }}">Full record with every field</a>
+</div>
+{% else %}
+<div style="margin:-6px 0 12px;font-size:12.5px"><a href="{{ url_for('audit') }}">&larr; Plain view</a></div>
 <div class="ledger">
   {% for e in events %}
   <div class="ev">
@@ -41,4 +77,5 @@
   <div class="ev"><span></span><span class="detail" style="color:var(--dim)">No activity yet.</span><span></span></div>
   {% endfor %}
 </div>
+{% endif %}
 {% endblock %}

@@ -3,11 +3,13 @@
 {% block title %}Error log · Warden{% endblock %}
 {% block body %}
 <style>.chip{padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--mut);text-decoration:none}.chip.on{color:var(--txt);border-color:var(--brass-b)}.errs .detail{white-space:normal}.errs .meta{color:var(--dim);font-size:12px;margin-top:2px}.errs .meta span,.errs .meta a{margin-right:12px;color:var(--dim)}.errs pre{white-space:pre-wrap;font-size:11px;margin:6px 0}</style>
+{% if admin_view %}
 <div class="page-h">
   <div class="eyebrow">Error log</div>
   <h1>Every failure, kept.</h1>
   <p class="sub">{% if everyone %}Everything that went wrong across Warden: pages that crashed, sign-ins and connections that failed, tool calls that raised, conversations that stopped, and startup problems. Each entry is also written to the server log.{% else %}Everything that went wrong for you: connections that failed, tool calls that raised, and conversations that stopped. The admin sees these too.{% endif %} Tokens, keys and conversation messages are never kept; a provider's own error text is kept, cut to 200 characters.</p>
 </div>
+{% else %}{% with line="Anything that went wrong for you. The admin sees these too. Keys, tokens and message text are never kept." %}{% include '_activity_head.html' %}{% endwith %}{% endif %}
 
 <div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px">
   <b style="margin-right:6px">{{ total24 }} in the last 24 hours</b>
