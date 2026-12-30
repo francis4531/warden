@@ -33,3 +33,9 @@ def test_no_text_smaller_than_11px():
     for f in (pathlib.Path(__file__).resolve().parent.parent / "templates").glob("*.html"):
         small = re.findall(r"font-size:(\d+(?:\.\d+)?)px", f.read_text())
         assert all(float(x) >= 11 for x in small), f.name
+
+
+def test_no_third_party_page_beacon():
+    """Pages load nothing that reports visits to another site."""
+    for f in (pathlib.Path(__file__).resolve().parent.parent / "templates").glob("*.html"):
+        assert "completionloop" not in f.read_text(), f.name
