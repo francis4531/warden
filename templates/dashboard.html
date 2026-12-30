@@ -87,7 +87,7 @@ a.tile:hover{border-color:var(--brass)}
   {% endfor %}
   {% for ap in pending %}
   <div class="nr"><span class="aico">{{ agent_icon(ap.agent_icon, seed=ap.agent_id)|safe }}</span>
-    <div style="min-width:0"><div class="t">{{ ap.agent_name or 'Agent' }} wants to run {{ ap.skill.split('__')[-1].replace('_',' ') }} <span class="stamp {{ ap.risk }}">{{ ap.risk }}</span>{% if ap.lead_name %} <span class="pill">via {{ ap.lead_name }}</span>{% endif %}</div><div class="m">{{ arg_summary(ap.arguments.input) }}{% if ap.run_input %} &middot; in &ldquo;{{ ap.run_input[:70] }}{{ '…' if ap.run_input|length>70 }}&rdquo;{% endif %}</div></div>
+    <div style="min-width:0"><div class="t">{{ ap.agent_name or 'Agent' }} wants to run {{ ap.skill.split('__')[-1].replace('_',' ') }} <span class="stamp {{ ap.risk }}">{{ ap.risk }}</span>{% if ap.lead_name %} <span class="pill">via {{ ap.lead_name }}</span>{% endif %}{% if amount_warning(ap.arguments.input, ap.run_id) %} <span class="stamp MED">check the amount</span>{% endif %}</div><div class="m">{{ arg_summary(ap.arguments.input) }}{% if ap.run_input %} &middot; in &ldquo;{{ ap.run_input[:70] }}{{ '…' if ap.run_input|length>70 }}&rdquo;{% endif %}</div></div>
     <a class="btn brass sm" href="{{ url_for('run_view', rid=(ap.lead_run or ap.run_id)) }}">Review &rarr;</a></div>
   {% endfor %}
 </div>

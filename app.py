@@ -22,7 +22,7 @@ import icons
 import evals
 import oauth
 
-WARDEN_VERSION = "0.35.2"
+WARDEN_VERSION = "0.36.0"
 
 def _build_info():
     """Increment a build number on each new deploy. Identity comes from RENDER_GIT_COMMIT
@@ -559,15 +559,26 @@ def arg_summary(inp):
     f = inp.get("filename") or inp.get("path") or inp.get("file")
     if f:
         return f
-    if "amount" in inp:
-        r = inp.get("reason") or inp.get("rationale") or ""
-        return ("$%s" % inp.get("amount")) + ((" \u00b7 " + str(r)) if r else "")
+    for k, v in inp.items():           # the unit is the tool's business: never add a currency sign
+        if _MONEY_KEY.search(str(k)) and _num(v) is not None:
+            r = inp.get("reason") or inp.get("rationale") or ""
+            return ("%s %s" % (human_label(k), _fmt_num(_num(v)))) + ((" \u00b7 " + str(r)) if r else "")
     for k, v in inp.items():
         if isinstance(v, str) and v.strip():
-            return "%s: %s" % (k, v[:90])
+            return "%s: %s" % (human_label(k), v[:90])
     return _json.dumps(inp)[:110]
 
 app.jinja_env.globals["arg_summary"] = arg_summary
+
+def amount_warning(inp, rid):
+    """True when a money field in a held call disagrees with the user's request."""
+    if not isinstance(inp, dict):
+        return False
+    asked = asked_amounts(request_text(rid))
+    return any((amount_note(_num(v), asked) or {}).get("level") == "warn"
+               for k, v in inp.items() if _MONEY_KEY.search(str(k)) and _num(v) is not None)
+
+app.jinja_env.globals["amount_warning"] = amount_warning
 app.jinja_env.globals["file_accept"] = attachments.ACCEPT
 
 @app.route("/")
@@ -1446,11 +1457,89 @@ def _diff_lines(old, new):
             out.append({"sign": " ", "text": line[1:] if line[:1] == " " else line})
     return out, add, rem
 
-def format_args(inp):
+_ACRONYMS = {"id", "ids", "url", "uri", "api", "ip", "sql", "html", "csv", "pdf", "usd", "eur", "gbp", "sku", "ssn", "dns", "ttl", "cc", "bcc"}
+_MONEY_KEY = re.compile(r"(amount|price|cost|refund|fee|charge|payment|balance|payout|budget|usd|eur|gbp)", re.I)
+_ASKED = re.compile(r"(?:[$\u20ac\u00a3]\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(k|m)\b)?)|(?:\b(\d[\d,]*(?:\.\d+)?)\s?(?:dollars|usd|euros?|eur|pounds|gbp)\b)", re.I)
+
+def human_label(key):
+    """account_id -> Account ID, refundAmount -> Refund amount. Any tool, any server."""
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(key)).replace("_", " ").replace("-", " ").strip()
+    words = [w.upper() if w.lower() in _ACRONYMS else w.lower() for w in s.split()]
+    if words and words[0].islower():
+        words[0] = words[0].capitalize()
+    return " ".join(words) or str(key)
+
+def _num(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        t = v.strip().lstrip("$\u20ac\u00a3").replace(",", "")
+        try:
+            return float(t)
+        except ValueError:
+            return None
+    return None
+
+def _fmt_num(x):
+    return "{:,.2f}".format(x) if x != int(x) else "{:,}".format(int(x))
+
+def asked_amounts(text):
+    """Money amounts the user wrote in their own words: $120, 120 dollars, $1.5k."""
+    out = []
+    for m in _ASKED.finditer(text or ""):
+        raw = m.group(1) or m.group(3)
+        try:
+            x = float(raw.replace(",", ""))
+        except ValueError:
+            continue
+        mult = (m.group(2) or "").lower()
+        x *= 1000 if mult == "k" else 1000000 if mult == "m" else 1
+        if all(abs(a["v"] - x) > 0.005 for a in out):
+            out.append({"v": x, "s": m.group(0).strip()})
+    return out
+
+def amount_note(value, asked):
+    """Compare an amount the agent wants to use with the amounts in the user's request.
+    Returns None when the request names no amount; the unit is never assumed."""
+    if not asked:
+        return None
+    shown = _fmt_num(value)
+    mention = ", ".join(a["s"] for a in asked)
+    for a in asked:
+        if abs(value - a["v"]) < 0.005:
+            return {"level": "ok", "text": "Matches the %s in your request." % a["s"]}
+    for a in asked:
+        if abs(value - a["v"] * 100) < 0.5:
+            return {"level": "warn", "text": "This is %s. If the tool counts in cents, that is %s, which matches your request. Check the unit before you approve." % (shown, a["s"])}
+    return {"level": "warn", "text": "Your request mentions %s, but the agent wants %s. Check the amount before you approve." % (mention, shown)}
+
+def request_text(rid, _depth=0):
+    """Everything the user typed in a conversation, plus the lead's conversation for a
+    team member, so an approval can be checked against what was actually asked."""
+    r = store.get_run(rid) if rid else None
+    if not r:
+        return ""
+    bits = [r.get("input") or ""]
+    for m in r.get("transcript") or []:
+        if m.get("role") != "user":
+            continue
+        c_ = m.get("content")
+        if isinstance(c_, str):
+            bits.append(c_)
+        elif isinstance(c_, list):
+            bits += [b.get("text", "") for b in c_ if isinstance(b, dict) and b.get("type") == "text"]
+    if r.get("parent_run_id") and _depth < 5:
+        bits.append(request_text(r["parent_run_id"], _depth + 1))
+    return "\n".join(bits)
+
+def format_args(inp, asked=None):
     """Turn a tool's arguments into readable parts: code fields become code blocks (or a
-    diff when the current file is known), reasons render as prose, else labeled rows."""
+    diff when the current file is known), reasons render as prose, else labeled rows.
+    asked: amounts from the user's request; money fields are checked against them."""
     if not isinstance(inp, dict):
-        return [{"type": "field", "label": "input", "value": str(inp)}]
+        return [{"type": "field", "label": "Input", "value": str(inp)}]
     fname = inp.get("filename") or inp.get("path") or inp.get("file")
     parts, used_fname = [], False
     for k, v in inp.items():
@@ -1460,16 +1549,21 @@ def format_args(inp):
             parts.append({"type": "code", "label": (fname or k), "lang": _lang_of(fname), "content": v})
             used_fname = True
         elif k in _PROSE_FIELDS and isinstance(v, str):
-            parts.append({"type": "prose", "label": k, "value": v})
+            parts.append({"type": "prose", "label": human_label(k), "value": v})
         elif isinstance(v, (dict, list)):
-            parts.append({"type": "json", "label": k, "value": _json.dumps(v, indent=2)})
+            parts.append({"type": "json", "label": human_label(k), "value": _json.dumps(v, indent=2)})
+        elif _MONEY_KEY.search(str(k)) and _num(v) is not None:
+            x = _num(v)
+            parts.append({"type": "field", "label": human_label(k), "value": _fmt_num(x),
+                          "money": True, "note": amount_note(x, asked)})
         else:
-            parts.append({"type": "field", "label": k, "value": str(v)})
+            parts.append({"type": "field", "label": human_label(k), "value": str(v)})
     if fname and not used_fname:
-        parts.insert(0, {"type": "field", "label": "path", "value": fname})
+        parts.insert(0, {"type": "field", "label": "Path", "value": fname})
     return parts
 
 app.jinja_env.globals["fmt_args"] = format_args
+app.jinja_env.globals["asked_for"] = lambda rid: asked_amounts(request_text(rid))
 app.jinja_env.globals["describe_policy"] = policy.describe
 app.jinja_env.globals["agent_icon"] = icons.svg
 app.jinja_env.globals["ICON_SET"] = icons.PLANETS
@@ -1484,8 +1578,9 @@ def run_events(rid):
             d = e["detail"] if isinstance(e["detail"], dict) else _json.loads(e["detail"])
             mc.append(d)
     usage = rt.tree_usage(rid)
+    asked = asked_amounts(request_text(rid))
     pend = [{"id": a["id"], "tool": (a["skill"] or "").split("__")[-1], "risk": a["risk"],
-             "parts": format_args(a["arguments"].get("input")),
+             "parts": format_args(a["arguments"].get("input"), asked),
              "approve": url_for("approval", apid=a["id"]), "member": None}
             for a in store.approvals_for_run(rid) if a["status"] == "pending"]
     # a lead's conversation also surfaces what its members are waiting on
@@ -1505,7 +1600,7 @@ def run_events(rid):
         for a in store.approvals_for_run(ch["id"]):
             if a["status"] == "pending":
                 pend.append({"id": a["id"], "tool": (a["skill"] or "").split("__")[-1], "risk": a["risk"],
-                             "parts": format_args(a["arguments"].get("input")),
+                             "parts": format_args(a["arguments"].get("input"), asked),
                              "approve": url_for("approval", apid=a["id"]), "member": m["name"]})
     waiting_on = [dg["member"] for dg in delegations if dg["status"] in ("running", "awaiting_approval")]
     requests_ = _open_requests(rid, r["agent_id"])
