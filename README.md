@@ -106,6 +106,15 @@ bad key) the person lands back in the same conversation with the reason on the c
 retry or decline right there ("No thanks, carry on without it": the agent is told, does what
 it can, and does not ask again). Open requests also show under Needs you on the home page and
 link to the conversation; the Connections page is for managing what is already connected.
+
+On the Connections page, Google is one **Google Workspace** card: tick Gmail, Drive,
+Calendar, Docs and Sheets (all ticked by default), choose read only or read and write, and
+Google's consent page comes up once. Each ticked service still becomes its own connection,
+granted and governed like any other. A service whose box was left unticked on Google's
+consent page is named on the Connections page and in the error log, and the rest connect.
+Google revokes a user's whole grant to the Warden client, not one service, so disconnecting
+one Google service only deletes Warden's copy; the token is revoked with Google when the last
+Google connection goes.
 Requesting is a LOW-risk governed action, so a policy can gate or deny agents asking for
 capabilities.
 

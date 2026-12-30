@@ -802,6 +802,16 @@ def enable_connection():
         return _connect_failed("%s did not connect: %s" % (entry["name"].split(" (")[0], (st or {}).get("error") or "unknown"), cid, resume)
     return redirect(url_for("connections", connected=cid) + "#" + cid)
 
+def _other_google_connections(row, cid):
+    """Google revokes a user's whole grant to the Warden client, not one service, so a
+    token is only revoked when the owner's last Google connection is disconnected."""
+    if (oauth.parse(row.get("token") or "") or {}).get("provider") != "google":
+        return False
+    owner = row.get("owner") or ""
+    return any(r["id"] != cid and (r.get("owner") or "") == owner
+               and (oauth.parse(r.get("token") or "") or {}).get("provider") == "google"
+               for r in store.enabled_connections(owner))
+
 @app.route("/connections/disable", methods=["POST"])
 def disable_connection():
     cid = request.form.get("id")
@@ -811,7 +821,8 @@ def disable_connection():
     # every connection is personal (v0.15); only its owner can disconnect it, admins included
     if (row.get("owner") or "") != current_owner():
         abort(403)
-    oauth.revoke(row.get("token") or "")              # the provider forgets it too
+    if not _other_google_connections(row, cid):
+        oauth.revoke(row.get("token") or "")          # the provider forgets it too
     store.disable_connection(cid); cm().disconnect(cid)
     if request.headers.get("X-Requested-With") == "fetch":
         return {"ok": True}
@@ -2238,8 +2249,72 @@ def _finish_connection(cid, token_json, grant_to=None, resume=None, personal=Fal
         return _connect_failed("Signed in, but %s's MCP server refused the session: %s" % (entry["name"].split(" (")[0], (st or {}).get("error") or "unknown"), cid, resume, logged=True)
     return redirect(url_for("connections", connected=cid) + "#" + cid)
 
+GOOGLE_IDS = lambda: [e["id"] for e in cat.CATALOG if e.get("provider") == "google"]
+
+def _google_many_start():
+    """Google Workspace card: several Google services, one consent page. Each ticked service
+    still becomes its own connection, governed and granted like any other."""
+    ids = [i for i in request.form.getlist("ids") if i in GOOGLE_IDS()]
+    resume = request.form.get("resume") or ""
+    if not ids:
+        return redirect(url_for("connections", oauth_error="Tick at least one Google service to connect."))
+    if not is_admin() and any(i in hidden_catalog() for i in ids):
+        abort(403)
+    gcid, gsec = _google_client()
+    if not (gcid and gsec):
+        return _connect_failed("Google connectors are not set up yet. An admin configures the Google client under Catalog in the Admin console.", ids[0], resume)
+    level = "write" if request.form.get("scope") == "write" else "read"
+    scopes = []
+    for i in ids:
+        scopes += [x for x in (cat_by_id(i).get("scopes") or {}).get(level) or [] if x not in scopes]
+    state = secrets.token_urlsafe(20)
+    session["conn_oauth"] = {"state": state, "cid": ids[0], "cids": ids, "level": level, "scopes": scopes,
+                             "grant_to": request.form.get("grant_to") or "", "resume": resume, "personal": True}
+    return redirect(oauth.google_authorize_url(gcid, _oauth_redirect("google"), scopes, state))
+
+def _finish_google_many(cids, tok, level, grant_to=None, resume=None):
+    """Connect every service the user ticked from one Google token. A service whose box was
+    left unticked on Google's consent page is reported, and the others still connect."""
+    owner = current_owner()
+    granted = (oauth.parse(tok) or {}).get("granted") or []
+    done, skipped, failed = [], [], []
+    for cid in cids:
+        entry = cat_by_id(cid); short = entry["name"].split(" (")[0]
+        need = (entry.get("scopes") or {}).get(level) or []
+        if granted and any(x not in granted for x in need):
+            skipped.append(short); continue
+        key = store.enable_connection(cid, "http", url=entry.get("run"), token=tok, owner=owner,
+                                      connected_by=owner, credential="signin", identity="")
+        st = cm().connect_spec({"id": key, "transport": "http", "url": entry.get("run"), "token": tok,
+                                "owner": owner or "", "catalog_id": cid})
+        if (st or {}).get("status") == "connected":
+            done.append((cid, key))
+        else:
+            store.disable_connection(key); cm().disconnect(key)
+            failed.append("%s (%s)" % (short, ((st or {}).get("error") or "unknown")[:120]))
+    if done and grant_to:
+        for _cid, key in done[:-1]:
+            _grant_and_resume(key, grant_to, None)          # grant every service first,
+        _grant_and_resume(done[-1][1], grant_to, resume)    # then resume the conversation once
+    problems = []
+    if skipped:
+        problems.append("Google did not grant %s: the box was left unticked on the consent page. Connect again and tick it." % " and ".join(skipped))
+    if failed:
+        problems.append("Signed in, but these did not connect: %s." % "; ".join(failed))
+    if problems:
+        errlog.record("connect", " ".join(problems), owner=owner, run_id=resume or "",
+                      context={"connector": ",".join(cids)})
+    if resume and done and grant_to and not problems:
+        return redirect(url_for("run_view", rid=resume))
+    args = {"connected": ",".join(c for c, _k in done)} if done else {}
+    if problems:
+        args["oauth_error"] = " ".join(problems)
+    return redirect(url_for("connections", **args) + "#google-workspace")
+
 @app.route("/connections/oauth/start", methods=["POST"])
 def oauth_start():
+    if request.form.getlist("ids"):
+        return _google_many_start()
     cid = request.form.get("id"); entry = cat_by_id(cid)
     if not entry or entry.get("provider") not in ("google", "mcp"):
         abort(404)
@@ -2296,6 +2371,8 @@ def oauth_google_callback():
         tok = oauth.google_exchange(gcid, gsec, _oauth_redirect("google"), request.args["code"], ctx.get("scopes") or [])
     except Exception as ex:
         return _connect_failed("Could not exchange the Google code: %s" % oauth.http_error_text(ex)[:300], ctx["cid"], ctx.get("resume"), exc=ex)
+    if ctx.get("cids"):
+        return _finish_google_many(ctx["cids"], tok, ctx.get("level") or "read", ctx.get("grant_to"), ctx.get("resume"))
     return _finish_connection(ctx["cid"], tok, ctx.get("grant_to"), ctx.get("resume"), personal=ctx.get("personal"))
 
 @app.route("/connections/oauth/mcp/callback")
