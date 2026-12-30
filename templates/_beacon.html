@@ -1,0 +1,9 @@
+{# Visit beacon: counts Warden page views in the 453 Labs visits view, next to CompletionLoop
+   and OfferWise. Only the page path is sent: never the ?query, and any segment holding an id
+   or an email (a digit or an @) is masked, so /run/run-04a8de52 reports as /run/:id. #}
+<script>
+(function(){try{
+  var p=location.pathname.split('/').map(function(s){return /[0-9@]/.test(s)?':id':s;}).join('/')||'/';
+  var i=new Image();i.src="https://demo.completionloop.ai/api/track?page="+encodeURIComponent(location.origin+p)+"&t="+Date.now();
+}catch(e){}})();
+</script>
