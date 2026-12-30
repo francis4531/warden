@@ -68,7 +68,9 @@
 {% set keyed = pkey %}{% set status = p_status %}{% set enabled = p_enabled %}{% set personal_mode = True %}
 <div class="section-h"><span class="lbl">Your connections</span><span style="font-size:12px;color:var(--dim)">your own accounts, connected by you, used only by your agents</span></div>
 <div class="cgrid" style="margin-bottom:14px">
-  {% for e in catalog if e.personal or e.id in p_enabled or e.transport=='builtin' %}
+  {% set gw = catalog | selectattr('provider','equalto','google') | list %}
+  {% if gw %}{% include '_google_workspace.html' %}{% endif %}
+  {% for e in catalog if (e.personal or e.id in p_enabled or e.transport=='builtin') and e.provider != 'google' %}
   {% set st = status.get(e.id) %}
   {% set connected = e.id in enabled and st and st.status=='connected' %}
   {% set errored = st and st.status=='error' %}
