@@ -7,7 +7,7 @@
 <div class="page-h">
   <div class="eyebrow">Error log</div>
   <h1>Every failure, kept.</h1>
-  <p class="sub">{% if everyone %}Everything that went wrong across Warden: pages that crashed, sign-ins and connections that failed, tool calls that raised, conversations that stopped, and startup problems. Each entry is also written to the server log.{% else %}Everything that went wrong for you: connections that failed, tool calls that raised, and conversations that stopped. The admin sees these too.{% endif %} Tokens, keys and conversation messages are never kept; a provider's own error text is kept, cut to 200 characters.</p>
+  <p class="sub">{% if everyone %}Everything that went wrong across Warden, also written to the server log.{% else %}Anything that went wrong for you. The admin sees these too.{% endif %} Keys, tokens and message text are never kept.</p>
 </div>
 {% else %}{% with line="Anything that went wrong for you. The admin sees these too. Keys, tokens and message text are never kept." %}{% include '_activity_head.html' %}{% endwith %}{% endif %}
 
@@ -30,7 +30,7 @@
     </span>
   </div>
   {% else %}
-  <div class="ev"><span></span><span class="detail" style="color:var(--dim)">Nothing has failed{% if area %} here{% endif %}.</span><span></span></div>
+  <div class="ev"><span></span><span class="detail u-dim">Nothing has failed{% if area %} here{% endif %}.</span><span></span></div>
   {% endfor %}
 </div>
 {% endblock %}

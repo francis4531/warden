@@ -40,7 +40,7 @@
       {% if e.id in enabled %}
         {% set os_ = oauth_status.get(keyed[e.id]) %}
         <span class="ok" title="Connected">&#10003;</span>
-        <div style="min-width:0"><div class="sn">{{ e.name.split(' (')[0] }}</div><div class="sd">{{ e.desc }}</div></div>
+        <div class="u-minw0"><div class="sn">{{ e.name.split(' (')[0] }}</div><div class="sd">{{ e.desc }}</div></div>
         <div class="state">
           <span>Connected{% if os_ and os_.scopes %} &middot; {{ 'read only' if 'readonly' in (os_.scopes|join(' ')) else 'read and write' }}{% endif %}</span>
           <form class="connform" data-busy="disconnecting" method="post" action="{{ url_for('disable_connection') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ keyed[e.id] }}"><button class="btn ghost sm">Disconnect</button></form>

@@ -17,7 +17,7 @@
 <div class="page-h" style="text-align:center;max-width:760px;margin-left:auto;margin-right:auto">
   <div class="eyebrow">Keep as an agent</div>
   <h1>Turn this chat into an agent that does it again.</h1>
-  <p class="sub" style="margin-left:auto;margin-right:auto">Warden reads the conversation, writes what worked as instructions, and keeps only the tools it used. Nothing it could not do before becomes possible.</p>
+  <p class="sub" style="margin-left:auto;margin-right:auto">Warden writes what worked as instructions and keeps only the tools it used.</p>
 </div>
 
 <div class="keep">
@@ -28,13 +28,13 @@
 <form method="post" action="{{ url_for('create_agent_simple') }}" class="jcard" id="jcard"><input type="hidden" name="csrf" value="{{ csrf_token }}">
   <input type="hidden" name="from_run" value="{{ run.id }}">
   <div id="f-skills"></div>
-  <div class="jh"><span class="aico" id="j-ico"></span><div style="flex:1;min-width:0"><input class="nm" name="name" id="j-name" required autocomplete="off"><textarea class="sum" id="j-sum" rows="1" placeholder="What it does, in a sentence"></textarea></div></div>
+  <div class="jh"><span class="aico" id="j-ico"></span><div style="flex:1;min-width:0"><input aria-label="Name" class="nm" name="name" id="j-name" required autocomplete="off"><textarea aria-label="What it does, in a sentenc" class="sum" id="j-sum" rows="1" placeholder="What it does, in a sentence"></textarea></div></div>
   <div class="ilab">Instructions it reads before every conversation</div>
-  <div class="ibox"><textarea class="instr" name="instructions" id="f-instr"></textarea></div>
+  <div class="ibox"><textarea aria-label="Instructions" class="instr" name="instructions" id="f-instr"></textarea></div>
   <div class="jl">
     <div class="jrow"><div class="k a">On its own</div><div class="v" id="j-own"></div></div>
     <div class="jrow"><div class="k g">Asks you first</div><div class="v" id="j-ask"></div></div>
-    <div class="jrow"><div class="k">Also built in</div><div class="v" id="j-web" style="color:var(--mut)"></div></div>
+    <div class="jrow"><div class="k">Also built in</div><div class="v u-mut" id="j-web"></div></div>
   </div>
   <div class="may" id="may"><div style="font-size:12.5px;color:var(--mut);padding:10px 0 6px">In the chat you approved each change one at a time. Say how far this agent may go on its own.</div><div id="may-rows"></div></div>
   <div class="jnote" id="j-note" style="display:none"></div>
@@ -58,8 +58,8 @@ function lines(){
   // a tool's current stance decides which line it sits on
   const stance=t=>{ const r=document.querySelector(`input[name="stance__${CSS.escape(t.key)}"]:checked`); return r?r.value:(t.risk==='LOW'?'own':'ask'); };
   const own=DRAFT.tools.filter(t=>stance(t)==='own'), ask=DRAFT.tools.filter(t=>stance(t)==='ask'), never=DRAFT.tools.filter(t=>stance(t)==='never');
-  $('j-own').innerHTML = own.map(chip).join('') || '<span style="color:var(--dim)">nothing: it only reads what is built in</span>';
-  $('j-ask').innerHTML = ask.map(chip).join('') + never.map(t=>`<span class="t" style="color:var(--dim);text-decoration:line-through">${esc(nice(t.tool))}</span>`).join('') || '<span style="color:var(--dim)">nothing: it only reads</span>';
+  $('j-own').innerHTML = own.map(chip).join('') || '<span class="u-dim">nothing: it only reads what is built in</span>';
+  $('j-ask').innerHTML = ask.map(chip).join('') + never.map(t=>`<span class="t" style="color:var(--dim);text-decoration:line-through">${esc(nice(t.tool))}</span>`).join('') || '<span class="u-dim">nothing: it only reads</span>';
 }
 function render(d){
   $('j-name').value=d.name; $('j-sum').value=d.summary; $('f-instr').value=d.instructions;
@@ -73,7 +73,7 @@ function render(d){
       <div class="seg">${high?'':`<label><input type="radio" name="stance__${esc(t.key)}" value="own">on its own</label>`}
       <label><input type="radio" name="stance__${esc(t.key)}" value="ask" checked>ask me first</label>
       <label class="never"><input type="radio" name="stance__${esc(t.key)}" value="never">never</label></div></div>`;
-  }).join('') || '<div class="mrow"><div class="mn" style="color:var(--dim)">It only reads. Nothing to decide.</div></div>';
+  }).join('') || '<div class="mrow"><div class="mn u-dim">It only reads. Nothing to decide.</div></div>';
   $('may-toggle').style.display = writes.length ? 'inline' : 'none';
   $('j-note').style.display = d.sandbox ? 'block' : 'none';
   $('j-note').textContent = d.sandbox ? 'Sandbox: this draft came from a built-in planner, not the model. Set ANTHROPIC_API_KEY for real drafts.' : '';

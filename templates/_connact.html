@@ -3,7 +3,7 @@
    grant_to, resume, personal_mode, google_on, google_verified. #}
     <div class="act">
       {% if e.transport=='builtin' %}
-        <span class="pill done" style="margin-left:auto">always on &middot; sample data</span>
+        <span class="pill done u-mlauto">always on &middot; sample data</span>
       {% elif e.id in enabled %}
         {% set os_ = oauth_status.get(keyed[e.id]) %}
         {% set cr = (cred or {}).get(keyed[e.id]) %}
@@ -22,9 +22,9 @@
         </form>
         <div class="hint" style="flex-basis:100%">Personal: only your agents can use it, and you can disconnect any time.{% if google_on and not google_verified %} Google may show a red "Google hasn't verified this app" page the first time: click <b>Advanced</b>, then <b>Go to Warden</b>, and the normal consent page follows.{% endif %}{% if not google_on %} {% if is_admin %}Not available yet: set up the Google client under Catalog in the Admin console.{% else %}Not available yet: ask your admin to set up the Google client.{% endif %}{% endif %}</div>
       {% elif not is_admin and e.transport != 'http' %}
-        <span class="hint" style="margin-left:auto">Runs on the Warden host, so only an admin can enable it.</span>
+        <span class="hint u-mlauto">Runs on the Warden host, so only an admin can enable it.</span>
       {% elif e.provider=='mcp' %}
-        <form method="post" action="{{ url_for('oauth_start') }}" class="oauthform" style="margin-left:auto"><input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <form method="post" action="{{ url_for('oauth_start') }}" class="oauthform u-mlauto"><input type="hidden" name="csrf" value="{{ csrf_token }}">
           <input type="hidden" name="id" value="{{ e.id }}">{% if personal_mode %}<input type="hidden" name="personal" value="1">{% endif %}{% if grant_to %}<input type="hidden" name="grant_to" value="{{ grant_to }}"><input type="hidden" name="resume" value="{{ resume }}">{% endif %}
           <button class="btn brass sm" type="submit">Sign in with {{ e.name.split(' (')[0] }}</button>
         </form>
@@ -32,7 +32,7 @@
         <details class="setup"><summary>Or paste a {{ e.token_label or 'token' }}</summary>
           <form class="connform" data-busy="connecting" method="post" action="{{ url_for('enable_connection') }}" style="display:flex;gap:6px;margin-top:6px"><input type="hidden" name="csrf" value="{{ csrf_token }}">
             <input type="hidden" name="id" value="{{ e.id }}">{% if personal_mode %}<input type="hidden" name="personal" value="1">{% endif %}{% if grant_to %}<input type="hidden" name="grant_to" value="{{ grant_to }}"><input type="hidden" name="resume" value="{{ resume }}">{% endif %}
-            <input type="password" name="token" placeholder="{{ e.token_label or 'token' }}"><button class="btn sm">Connect</button></form>
+            <input aria-label="Key or token" type="password" name="token" placeholder="{{ e.token_label or 'token' }}"><button class="btn sm">Connect</button></form>
           <div class="hint"><a href="{{ e.token_url }}" target="_blank" rel="noopener">Get a {{ e.token_label or 'token' }} &rarr;</a>{% if e.env and is_admin %} &middot; or set <code>${{ e.env }}</code> on the server{% endif %}</div>
         </details>
         {% endif %}
@@ -42,13 +42,13 @@
       {% elif e.transport=='http' %}
         <form class="connform" data-busy="connecting" method="post" action="{{ url_for('enable_connection') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
           <input type="hidden" name="id" value="{{ e.id }}">{% if personal_mode %}<input type="hidden" name="personal" value="1">{% endif %}{% if grant_to %}<input type="hidden" name="grant_to" value="{{ grant_to }}"><input type="hidden" name="resume" value="{{ resume }}">{% endif %}
-          <input type="password" name="token" placeholder="{{ e.token_label or 'API key' }}">
+          <input aria-label="Key or token" type="password" name="token" placeholder="{{ e.token_label or 'API key' }}">
           <button class="btn brass sm">Connect</button></form>
         <div class="hint" style="flex-basis:100%">{% if e.token_url %}<a href="{{ e.token_url }}" target="_blank" rel="noopener">Get an API key &rarr;</a>{% endif %}{% if e.env and is_admin %}{{ ' &middot; '|safe if e.token_url }}or set <code>${{ e.env }}</code> on the server{% endif %}</div>
       {% else %}
         <form class="connform" data-busy="connecting" method="post" action="{{ url_for('enable_connection') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
           <input type="hidden" name="id" value="{{ e.id }}">{% if personal_mode %}<input type="hidden" name="personal" value="1">{% endif %}{% if grant_to %}<input type="hidden" name="grant_to" value="{{ grant_to }}"><input type="hidden" name="resume" value="{{ resume }}">{% endif %}
-          <input type="text" name="command" value="{{ e.run }}" title="edit to add a real connection string or token">
+          <input aria-label="Command or connection string" type="text" name="command" value="{{ e.run }}" title="edit to add a real connection string or token">
           <button class="btn sm">Enable</button></form>
       {% endif %}
     </div>

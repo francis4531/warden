@@ -39,7 +39,7 @@
     <h1>Warden</h1>
     <div class="sub">This studio is protected. Sign in to continue.</div>
 
-    {% if error %}<div class="err" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+    {% if error %}<div class="err u-mb14">{{ error }}</div>{% endif %}
 
     {% if google_on %}
     <a class="gbtn" href="{{ url_for('google_login') }}{% if next %}?next={{ next }}{% endif %}">

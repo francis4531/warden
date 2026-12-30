@@ -15,14 +15,14 @@
 .barr{position:absolute;top:0;height:100%;border-radius:5px;min-width:3px}
 .dur{text-align:right;color:var(--dim);font-family:var(--mono);font-size:11.5px}
 .attrs{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
-.att{font-family:var(--mono);font-size:10.5px;color:var(--mut);background:var(--ink);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.att{font-family:var(--mono);font-size:11px;color:var(--mut);background:var(--ink);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
 .indent{padding-left:16px}
 </style>
 
 <div class="page-h" style="margin-bottom:8px">
-  <div class="eyebrow"><a href="{{ url_for('run_view', rid=run.id) }}" style="color:var(--brass)">&larr; conversation</a> &middot; Trace</div>
+  <div class="eyebrow"><a class="u-brass" href="{{ url_for('run_view', rid=run.id) }}">&larr; conversation</a> &middot; Trace</div>
   <h1>Run trace</h1>
-  <p class="sub">The run as an OpenTelemetry trace: the run is the root span, each model call, tool call, and approval gate is a child span. Built from the audit log, exportable to your collector.</p>
+  <p class="sub">This conversation as an OpenTelemetry trace: one span per model call, tool call and approval.</p>
 </div>
 <div class="tmeta">
   <span>trace <b style="font-family:var(--mono);font-size:12px">{{ meta.trace_id[:16] }}…</b></span>

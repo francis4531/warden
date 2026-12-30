@@ -23,7 +23,7 @@
 .rule .parts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.8fr) minmax(0,1fr);gap:10px;padding:0 18px 14px}
 @media (max-width:900px){.rule .parts{grid-template-columns:1fr 1fr}}
 .rule .pt{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--ink2)}
-.rule .pt .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.rule .pt .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
 .rule .pt select,.rule .pt input{width:100%;padding:7px 9px;font-size:13px;border-radius:7px}
 .rule .pt .cond{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr);gap:4px}
 .rule .ra{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -33,12 +33,12 @@
 
 /* active rules */
 .sec{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
-.sec .lbl{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.sec .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .sec .hint{font-size:12px;color:var(--dim)}
 .rules{border:1px solid var(--line);border-radius:12px;background:var(--ink2);overflow:hidden;margin-bottom:22px}
 .prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line)}
 .prow:first-child{border-top:none}
-.prow .eff{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px;padding:3px 8px;white-space:nowrap}
+.prow .eff{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px;padding:3px 8px;white-space:nowrap}
 .prow .eff.allow{color:var(--low);border:1px solid color-mix(in srgb,var(--low) 40%,var(--line2))}
 .prow .eff.require_approval{color:var(--med);border:1px solid color-mix(in srgb,var(--med) 40%,var(--line2))}
 .prow .eff.deny{color:var(--high);border:1px solid color-mix(in srgb,var(--high) 40%,var(--line2))}
@@ -51,19 +51,19 @@
 .adv>summary::-webkit-details-marker{display:none}
 .adv>summary span{color:var(--brass)}
 .pbuild{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;align-items:end;margin-top:8px}
-.pbuild label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.pbuild label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
 .pbuild .fld{display:flex;flex-direction:column}
 .pbuild input,.pbuild select{width:100%}
 .muted{color:var(--dim);font-size:11.5px}
 </style>
 
 <div class="top">
-  <div><div class="eyebrow">Policies</div><h1>Say the rule. Warden writes it down.</h1><p class="sub">Risk tiers are the floor: anything that changes a system asks a human first. A policy goes further, in your words: a spending limit, a rate limit, a time window, a hard no for one agent. The first rule that matches wins; if none match, the risk tier decides.</p></div>
+  <div><div class="eyebrow">Policies</div><h1>Say the rule. Warden writes it down.</h1><p class="sub">Anything that changes a system already asks first. Rules go further, in your words; the first match wins.</p></div>
 </div>
 
 <div class="ask">
   <div class="big">
-    <textarea id="sentence" placeholder="Require approval for refunds over $500" autofocus></textarea>
+    <textarea aria-label="Require approval for refunds over $500" id="sentence" placeholder="Require approval for refunds over $500" autofocus></textarea>
     <button type="button" class="btn brass go" id="go">Draft the rule &rarr;</button>
   </div>
   <div class="eg" id="eg">
@@ -81,13 +81,13 @@
     <div class="rs" id="r-sentence"></div>
     <div class="parts">
       <div class="pt"><div class="k">Who</div>
-        <select name="agent_id" id="r-agent"><option value="*">Any agent</option>{% for a in agents %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+        <select aria-label="Agent" name="agent_id" id="r-agent"><option value="*">Any agent</option>{% for a in agents %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
       <div class="pt"><div class="k">What</div>
-        <input name="tool" id="r-tool" list="toolnames" placeholder="* for any action"><datalist id="toolnames">{% for t in tool_names %}<option value="{{ t }}">{% endfor %}</datalist></div>
+        <input aria-label="Tool" name="tool" id="r-tool" list="toolnames" placeholder="* for any action"><datalist id="toolnames">{% for t in tool_names %}<option value="{{ t }}">{% endfor %}</datalist></div>
       <div class="pt"><div class="k">When <span style="text-transform:none;letter-spacing:0">(optional)</span></div>
-        <div class="cond"><input name="field" id="r-field" placeholder="amount"><select name="op" id="r-op"><option value="">(always)</option>{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select><input name="value" id="r-value" placeholder="500"></div></div>
+        <div class="cond"><input aria-label="Field" name="field" id="r-field" placeholder="amount"><select aria-label="Comparison" name="op" id="r-op"><option value="">(always)</option>{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select><input aria-label="Value" name="value" id="r-value" placeholder="500"></div></div>
       <div class="pt"><div class="k">Then</div>
-        <select name="effect" id="r-effect"><option value="require_approval">Ask a human first</option><option value="allow">Run on its own</option><option value="deny">Never allow</option></select></div>
+        <select aria-label="Effect" name="effect" id="r-effect"><option value="require_approval">Ask a human first</option><option value="allow">Run on its own</option><option value="deny">Never allow</option></select></div>
     </div>
     <div class="jnote" id="r-note" style="display:none"></div>
     <div class="ra">
@@ -105,7 +105,7 @@
     <span class="eff {{ p.effect }}">{{ 'runs' if p.effect=='allow' else 'asks' if p.effect=='require_approval' else 'never' }}</span>
     <div><div class="ps">{{ p.sentence }}</div><div class="pm">{{ p.name }} &middot; priority {{ p.priority }}{% if not p.enabled %} &middot; disabled{% endif %}</div></div>
     <form method="post" action="{{ url_for('toggle_policy', pid=p.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn ghost sm">{{ 'Disable' if p.enabled else 'Enable' }}</button></form>
-    <form method="post" action="{{ url_for('delete_policy', pid=p.id) }}" onsubmit="return confirm('Delete this rule?');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn ghost sm" style="color:var(--high)">Delete</button></form>
+    <form method="post" action="{{ url_for('delete_policy', pid=p.id) }}" onsubmit="return confirm('Delete this rule?');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn ghost sm u-high">Delete</button></form>
   </div>
   {% else %}
   <div style="padding:18px 16px;color:var(--mut);font-size:13.5px">No rules yet. The risk tiers still apply: anything that changes a system asks its owner first. Write a rule above to go further.</div>
@@ -117,20 +117,20 @@
   <div class="card">
     <form method="post" action="{{ url_for('create_policy') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}">
       <div class="pbuild">
-        <div class="fld" style="grid-column:span 6"><label>Name</label><input name="name" placeholder="e.g. Cap large refunds" required></div>
+        <div class="fld" style="grid-column:span 6"><label>Name</label><input aria-label="Name" name="name" placeholder="e.g. Cap large refunds" required></div>
         <div class="fld" style="grid-column:span 3"><label>Effect</label>
-          <select name="effect"><option value="require_approval">Require approval (gate)</option><option value="allow">Auto-run (allow)</option><option value="deny">Deny (block)</option></select></div>
-        <div class="fld" style="grid-column:span 3"><label>Priority</label><input name="priority" type="number" value="100" title="Lower runs first"></div>
+          <select aria-label="Effect" name="effect"><option value="require_approval">Require approval (gate)</option><option value="allow">Auto-run (allow)</option><option value="deny">Deny (block)</option></select></div>
+        <div class="fld" style="grid-column:span 3"><label>Priority</label><input aria-label="Priority" name="priority" type="number" value="100" title="Lower runs first"></div>
         <div class="fld" style="grid-column:span 4"><label>Agent</label>
-          <select name="agent_id"><option value="*">Any agent</option>{% for a in agents %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
-        <div class="fld" style="grid-column:span 8"><label>Tool</label><input name="tool" value="*" list="toolnames" placeholder="issue_refund, gmail__send, or * for any"></div>
-        <div class="fld" style="grid-column:span 5"><label>Condition field <span class="muted">(optional)</span></label><input name="field" placeholder="amount, or __count__ / __hour__ / __weekday__ / __risk__"></div>
+          <select aria-label="Agent" name="agent_id"><option value="*">Any agent</option>{% for a in agents %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+        <div class="fld" style="grid-column:span 8"><label>Tool</label><input aria-label="Tool" name="tool" value="*" list="toolnames" placeholder="issue_refund, gmail__send, or * for any"></div>
+        <div class="fld" style="grid-column:span 5"><label>Condition field <span class="muted">(optional)</span></label><input aria-label="Field" name="field" placeholder="amount, or __count__ / __hour__ / __weekday__ / __risk__"></div>
         <div class="fld" style="grid-column:span 3"><label>Operator</label>
-          <select name="op"><option value="">(none)</option>{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
-        <div class="fld" style="grid-column:span 4"><label>Value</label><input name="value" placeholder="500, HIGH, ..."></div>
+          <select aria-label="Comparison" name="op"><option value="">(none)</option>{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
+        <div class="fld" style="grid-column:span 4"><label>Value</label><input aria-label="Value" name="value" placeholder="500, HIGH, ..."></div>
       </div>
-      <div style="margin-top:8px" class="muted">Special fields: <b>__count__</b> (times this tool ran in the conversation), <b>__hour__</b> (0 to 23 UTC), <b>__weekday__</b> (0=Mon), <b>__risk__</b> (LOW/MED/HIGH). Any other field reads the tool&rsquo;s arguments. A tool may be bare (send), per source (gmail__send), or a full key.</div>
-      <div style="margin-top:14px"><button class="btn">Add rule</button></div>
+      <div class="muted u-mt8">Special fields: <b>__count__</b> (times this tool ran in the conversation), <b>__hour__</b> (0 to 23 UTC), <b>__weekday__</b> (0=Mon), <b>__risk__</b> (LOW/MED/HIGH). Any other field reads the tool&rsquo;s arguments. A tool may be bare (send), per source (gmail__send), or a full key.</div>
+      <div class="u-mt14"><button class="btn">Add rule</button></div>
     </form>
   </div>
 </details>
