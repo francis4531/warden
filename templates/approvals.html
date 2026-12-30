@@ -78,7 +78,7 @@
   <div class="g-eye"><span>&#9209; approval required</span><span class="stamp {{ ap.risk }}">{{ ap.risk }} risk</span></div>
   <div class="g-title">{{ ap.agent_name or 'Agent' }} wants to run <span style="font-family:var(--mono)">{{ ap.skill.split('__')[-1] }}</span></div>
   {% if ap.lead_name %}<div style="color:var(--mut);font-size:12.5px">Team member working on a task delegated by <b style="color:var(--txt)">{{ ap.lead_name }}</b>. The whole team is paused until you decide.</div>{% endif %}
-  {% set parts = fmt_args(ap.arguments.input) %}
+  {% set parts = fmt_args(ap.arguments.input, asked_for(ap.run_id)) %}
   {% if ap.arguments.policy %}<div class="argprose" style="margin-top:8px"><span class="k">held by policy</span><span class="v">{{ ap.arguments.policy }}</span></div>{% endif %}
   <div class="args">
     {% for p in parts %}
@@ -92,7 +92,8 @@
       {% elif p.type=='json' %}
         <div class="argprose"><span class="k">{{ p.label }}</span><pre class="argjson">{{ p.value }}</pre></div>
       {% else %}
-        <div class="argrow"><span class="k">{{ p.label }}</span><span class="v">{{ p.value }}</span></div>
+        <div class="argrow{{ ' money' if p.money }}"><span class="k">{{ p.label }}</span><span class="v">{{ p.value }}</span></div>
+        {% if p.note %}<div class="argnote {{ 'ok' if p.note.level == 'ok' else 'warn' }}">{{ '&#10003;'|safe if p.note.level == 'ok' else '&#9888;'|safe }} {{ p.note.text }}</div>{% endif %}
       {% endif %}
     {% endfor %}
   </div>

@@ -710,7 +710,10 @@ def _sandbox_model(messages, tools):
     if k_lookup and k_lookup not in called and acct: return tu(k_lookup,{"account_id":acct})
     if k_kb and k_kb not in called and money: return tu(k_kb,{"query":"refund policy"})
     if k_refund and k_refund not in called and money and acct:
-        return tu(k_refund,{"account_id":acct,"amount":4200,"reason":"duplicate charge verified against ledger"})
+        am = re.search(r"\$\s?(\d[\d,]*(?:\.\d+)?)", user_raw)   # the amount the user asked for, if any
+        amt = float(am.group(1).replace(",", "")) if am else 4200
+        amt = int(amt) if amt == int(amt) else amt
+        return tu(k_refund,{"account_id":acct,"amount":amt,"reason":"duplicate charge verified against ledger"})
     # filesystem scenario
     k_list=_find_key(tools,"list_files"); k_write=_find_key(tools,"write_file")
     wants_file = any(w in user_text for w in ["file","note","write","summary","save"])

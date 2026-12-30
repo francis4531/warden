@@ -78,6 +78,12 @@
 .convs .cv .c,.convs .cv .w{font-family:var(--mono);font-size:11.5px;color:var(--dim);text-align:right}
 .convs .more{display:none}
 .convs.all .more{display:grid}
+@media(max-width:820px){
+  .convs .cv{grid-template-columns:minmax(0,1fr) auto;row-gap:6px;padding:12px 14px}
+  .convs .cv .t{grid-column:1/-1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .convs .cv .c{display:none}
+  .convs .cv .pill{justify-self:start}
+}
 .convs .tog{display:block;width:100%;padding:9px 16px;border:none;border-top:1px solid var(--line);background:var(--ink);color:var(--brass);font-size:12.5px;text-align:left;cursor:pointer}
 .side{display:flex;flex-direction:column;gap:16px}
 .pane{border:1px solid var(--line);border-radius:12px;background:var(--ink2);padding:14px 16px}
